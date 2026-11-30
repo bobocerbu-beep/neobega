@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeoBega</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: clinical, calm, exact; a bedside tool that reads like a well-set drug chart.
+IDEA: the NICU incubator card and the colour-coded syringe label (ISO 26825).
+PICTURE: each calculator draws its live result large; infusions show the filled syringe.
+COLOUR and TYPE: deep petrol band, white ground, vermilion only for danger; IBM Plex Sans, tabular figures.
+LAYOUT: patient card on top, module rail, inputs left and result right, stacked under 860px.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14191c,#e6eef0);--mut:light-dark(#56636a,#9cabb0);
+--line:light-dark(#dfe6e8,#243238);--field:light-dark(#ffffff,#121c1f);
+--band:light-dark(#0d4954,#0a2b32);--bandInk:#f1fafb;--bandMut:#a9d2d8;
+--pri:light-dark(#0c6878,#62c7d6);--tint:light-dark(#edf5f6,#13252b);
+--good:light-dark(#1d7448,#62d29b);--warn:light-dark(#a24b07,#f2a660);--bad:light-dark(#c42d1a,#ff7b66);
+--goodBg:light-dark(#e6f4ec,#12291e);--warnBg:light-dark(#fdf0e4,#2b1f12);--badBg:light-dark(#fde9e6,#311714);
+--iso-op:#73c2e6;--iso-bz:#f29a24;--iso-va:#c79ad9;--iso-ac:#8cc63f;--iso-no:light-dark(#c9d2d6,#3a484e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h2,h3,h4{margin:0;line-height:1.15;text-wrap:balance}
+h2{font-size:22px;font-weight:700}
+h3{font-size:16px;font-weight:600}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--pri)}
+.u,.h,.l,.sub,.note,small{font-size:13px}
+
+/* fișa pacientului */
+.pt{background:var(--band);color:var(--bandInk)}
+.pt-in{max-width:1240px;margin:0 auto;padding:16px max(4vw,16px) 18px;display:grid;gap:12px}
+.pt-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;letter-spacing:.2px}
+.brand svg{width:28px;height:28px;flex:none}
+.brand span{font-weight:500;color:var(--bandMut)}
+.pt-sum{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:16px;margin-left:auto}
+.pt-sum b{font-size:22px;font-weight:600;margin-right:4px}
+.pt-sum .k{color:var(--bandMut);font-size:13px;display:block;line-height:1.2}
+.pt-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 14px;align-items:start}
+.pt .f .l{color:var(--bandMut)}
+.pt input,.pt select{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.28);color:var(--bandInk)}
+.pt select option{color:#111}
+.pt .u{color:var(--bandMut)}
+.pt .ghost{border-color:rgba(255,255,255,.4);color:var(--bandInk)}
+.pt-warn{background:#ffdcd3;color:#6a1508;border-radius:8px;padding:8px 12px;font-size:13px}
+.ptd>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--bandMut);min-height:32px}
+.ptd>summary::-webkit-details-marker{display:none}
+.ptd>summary::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+.ptd[open]>summary::before{transform:rotate(45deg)}
+
+/* navigație module */
+.mods{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.mods-in{max-width:1240px;margin:0 auto;display:flex;gap:6px;padding:8px max(4vw,16px);overflow-x:auto;scrollbar-width:thin}
+.mods a,.pchip{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;text-decoration:none;color:var(--ink);font-size:15px;font-weight:500;border:1px solid transparent;white-space:nowrap}
+.mods a:hover{background:var(--tint)}
+.mods a[aria-current=page]{background:var(--ink);color:var(--bg)}
+.pchip{background:var(--band);color:var(--bandInk);border:0;cursor:pointer;font-weight:600}
+
+main{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 40px}
+.mod{display:none}.mod.on{display:block}
+.mh{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-bottom:16px}
+.mh .sub{color:var(--mut)}
+
+/* rânduri de calcul */
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px 28px;padding:20px 0;border-top:1px solid var(--line)}
+.calc:first-of-type{border-top:0;padding-top:4px}
+.calc>.in>h3{margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 12px;align-items:start}
+.grid.g2{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.grp{margin-top:16px}.grp>h4{font-size:13px;color:var(--mut);font-weight:600;margin-bottom:8px}
+.f{display:flex;flex-direction:column;gap:4px}
+.f .l{color:var(--mut);line-height:1.25}
+.f .h{color:var(--mut)}
+.ib{display:flex;align-items:stretch}
+.ib input{flex:1;border-radius:8px 0 0 8px}
+.ib input:only-child{border-radius:8px}
+.ib .u{display:flex;align-items:center;padding:0 10px;border:1px solid var(--line);border-left:0;border-radius:0 8px 8px 0;color:var(--mut);white-space:nowrap;background:var(--tint)}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:16px}
+textarea{min-height:120px;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,.seg input:focus-visible+span{outline:2px solid var(--pri);outline-offset:1px}
+.ga2{display:grid;grid-template-columns:1fr auto 1fr auto;align-items:stretch}
+.ga2 input{border-radius:8px 0 0 8px}
+.ga2 .u{display:flex;align-items:center;padding:0 8px;border:1px solid rgba(255,255,255,.28);border-left:0}
+.ga2 .u:last-child{border-radius:0 8px 8px 0}
+.ga2 input+.u{border-radius:0}
+.ga2 .u+input{border-radius:0;border-left:0}
+.ck{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:10px 0;cursor:pointer}
+.ck input{width:20px;height:20px;min-height:0;margin:1px 0 0;flex:none;accent-color:var(--pri)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips .ck{min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;align-items:center}
+.btn,.ghost{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--pri);background:var(--pri);color:var(--bg);font-weight:600;cursor:pointer}
+.ghost{background:transparent;color:var(--pri)}
+.btn.sm,.ghost.sm{min-height:36px;padding:0 12px;font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* rezultat */
+.out{background:var(--tint);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:12px;align-self:start}
+.big{font-size:clamp(30px,5vw,40px);font-weight:600;line-height:1.05;letter-spacing:-.5px}
+.big small{font-size:16px;font-weight:500;color:var(--mut);letter-spacing:0;margin-left:4px}
+.kv{display:grid;grid-template-columns:auto auto;justify-content:start;gap:4px 16px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:500}
+.lst{margin:0;padding-left:18px;display:grid;gap:4px}
+.note{color:var(--mut)}
+.msg{border-radius:8px;padding:8px 12px;font-size:15px;line-height:1.4}
+.msg.ok{background:var(--goodBg);color:var(--good)}
+.msg.warn{background:var(--warnBg);color:var(--warn)}
+.msg.bad{background:var(--badBg);color:var(--bad)}
+.msg.info{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip.ok{background:var(--goodBg);color:var(--good)}.chip.warn{background:var(--warnBg);color:var(--warn)}.chip.bad{background:var(--badBg);color:var(--bad)}.chip.info{background:var(--bg);color:var(--mut);border:1px solid var(--line)}
+
+/* tabele */
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.tot td{font-weight:600;border-bottom:0}
+.scroll{overflow-x:auto}
+
+/* resuscitare */
+.ugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.ucard{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;border-top:6px solid var(--iso-no)}
+.ucard.va{border-top-color:var(--iso-va)}.ucard.vol{border-top-color:var(--pri)}.ucard.air{border-top-color:var(--ink)}
+.ucard .t{font-size:13px;color:var(--mut);font-weight:600}
+.ucard .v{font-size:30px;font-weight:600;line-height:1.1}
+.ucard .v small{font-size:16px;color:var(--mut);font-weight:500}
+
+/* medicamente */
+.dl{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:24px;align-items:start}
+.dl-list{display:flex;flex-direction:column;gap:6px;position:sticky;top:72px;max-height:calc(100vh - 90px);overflow:auto;padding-right:4px}
+.dl-list h4{font-size:13px;color:var(--mut);margin:10px 0 2px}
+.dbtn{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 10px 6px 0;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:left;cursor:pointer;overflow:hidden}
+.dbtn::before,.lab::before{content:"";align-self:stretch;width:8px;flex:none;background:var(--iso-no)}
+.dbtn[data-iso=op]::before,.lab[data-iso=op]::before{background:var(--iso-op)}
+.dbtn[data-iso=bz]::before,.lab[data-iso=bz]::before{background:var(--iso-bz)}
+.dbtn[data-iso=va]::before,.lab[data-iso=va]::before{background:var(--iso-va)}
+.dbtn[data-iso=ac]::before,.lab[data-iso=ac]::before{background:var(--iso-ac)}
+.dbtn[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.lab{display:flex;gap:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.lab>div{padding:16px 18px 18px 0;display:flex;flex-direction:column;gap:14px;flex:1}
+.lab::before{width:12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.seg span{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:15px;line-height:1.25}
+.seg input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.prep{display:grid;gap:6px;padding:12px 14px;border-radius:10px;background:var(--tint)}
+.syr{width:100%;max-width:440px;height:auto;display:block}
+.syr .sb{fill:var(--bg);stroke:var(--mut);stroke-width:1.5}
+.syr .sd{fill:light-dark(#dbe9ec,#28414a)}
+.syr .tk{stroke:var(--mut);stroke-width:1}
+.syr text{font-size:10px;fill:var(--mut);font-family:inherit}
+
+/* scoruri */
+.subnav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.subnav button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:15px}
+.subnav button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.item{padding:12px 0;border-top:1px solid var(--line);display:grid;gap:8px}
+.item:first-child{border-top:0}
+.item .il{font-weight:600}
+.scorebox{position:sticky;top:72px}
+
+/* creștere */
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font-size:12px;fill:var(--mut);font-family:inherit}
+.dot{fill:var(--bad)}
+
+/* dialog */
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+.dlg.on{display:flex}
+.dlg>div{background:var(--bg);border-radius:12px;padding:20px;max-width:420px;display:grid;gap:16px}
+
+summary.sum{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px}
+.pt .f .h{color:var(--bandMut)}
+code{font-size:13px;background:var(--tint);padding:1px 5px;border-radius:4px}
+footer{border-top:1px solid var(--line);color:var(--mut);font-size:13px}
+footer>div{max-width:1240px;margin:0 auto;padding:16px max(4vw,16px) 28px}
+
+@media(max-width:860px){.calc{grid-template-columns:minmax(0,1fr)}.dl{grid-template-columns:minmax(0,1fr)}.dl-list{position:static;max-height:none;flex-direction:row;flex-wrap:wrap}.dl-list h4{width:100%}.dl-list .dbtn{width:auto}.scorebox{position:static}}
+@media(max-width:600px){.pt-sum{margin-left:0}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack td.n{text-align:start}}
+@media(prefers-reduced-motion:no-preference){.out .big{transition:color .2s}.mod.on{animation:fade .18s ease-out}@keyframes fade{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}}
+
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="pt" id="pt"></header>
+<nav class="mods" aria-label="Module"><div class="mods-in" id="nav"></div></nav>
+<main id="main"><noscript>Aplicația necesită JavaScript.</noscript></main>
+<footer><div>Instrument de calcul orientativ pentru personalul medical. Verificați fiecare doză cu protocolul secției și cu o sursă de referință înainte de administrare.</div></footer>
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><div><p id="dlg-t"></p><div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="dlg-n">Renunță</button><button type="button" class="btn" id="dlg-y">Da</button></div></div></div>
+<script>
+/* NeoCalc — funcții de calcul pure (testabile în Node) */
+const NC = (() => {
+  const ok = x => typeof x === 'number' && isFinite(x);
+  const num = v => {
+    if (v === null || v === undefined) return NaN;
+    if (typeof v === 'number') return v;
+    const s = String(v).trim().replace(/\s/g, '').replace(',', '.');
+    return s === '' ? NaN : Number(s);
+  };
+
+  /* ---------- Pacient ---------- */
+  const pmaDays = (gaW, gaD, pna) => gaW * 7 + (gaD || 0) + (pna || 0);
+  const wd = days => { const w = Math.floor(days / 7); return { w, d: Math.round(days - w * 7) }; };
+  const weightClass = g => g < 1000 ? 'ELBW (<1000 g)' : g < 1500 ? 'VLBW (<1500 g)' : g < 2500 ? 'LBW (<2500 g)' : 'greutate normală';
+
+  /* ---------- GIR și glucoză ---------- */
+  const gir = (pct, mlh, kg) => pct * mlh / (6 * kg);
+  const pctForGir = (g, mlkgd) => g * 144 / mlkgd;
+  function mix(target, stocks, vol) {
+    const s = [...new Set(stocks)].sort((a, b) => a - b);
+    if (!s.length) return { err: 'none' };
+    const eq = s.find(x => Math.abs(x - target) < 1e-6);
+    if (eq !== undefined) return { parts: [{ pct: eq, ml: vol }] };
+    let lo = null, hi = null;
+    for (const x of s) { if (x < target) lo = x; else if (x > target && hi === null) hi = x; }
+    if (hi === null) return { err: 'over', max: s[s.length - 1] };
+    if (lo === null) return { err: 'under', min: s[0] };
+    const vh = vol * (target - lo) / (hi - lo);
+    return { parts: [{ pct: lo, ml: vol - vh }, { pct: hi, ml: vh }] };
+  }
+  // ESPGHAN 2018 (Mesotten et al.) — pna = vârsta postnatală în zile (0 = prima zi)
+  function girRange(preterm, pna) {
+    if (preterm) return pna < 1 ? { lo: 4, hi: 8, min: 4, max: 12, txt: 'prematur, ziua 1: 4–8 mg/kg/min' }
+      : { lo: 8, hi: 10, min: 4, max: 12, txt: 'prematur, din ziua 2: țintă 8–10, min. 4, max. 12 mg/kg/min' };
+    return pna < 1 ? { lo: 2.5, hi: 5, min: 2.5, max: 12, txt: 'la termen, ziua 1: 2,5–5 mg/kg/min' }
+      : { lo: 5, hi: 10, min: 2.5, max: 12, txt: 'la termen, din ziua 2: 5–10, max. 12 mg/kg/min' };
+  }
+
+  /* ---------- ESPGHAN 2018 lichide și electroliți (Jochum et al.) ---------- */
+  const FLUID = {
+    term: [[40, 60], [50, 70], [60, 80], [60, 100], [100, 140]],
+    p1500: [[60, 80], [80, 100], [100, 120], [120, 140], [140, 160]],
+    p1000: [[70, 90], [90, 110], [110, 130], [130, 150], [160, 180]],
+    p0: [[80, 100], [100, 120], [120, 140], [140, 160], [160, 180]]
+  };
+  function fluidGroup(gaW, bwG) {
+    if (gaW >= 37) return 'term';
+    return bwG > 1500 ? 'p1500' : bwG >= 1000 ? 'p1000' : 'p0';
+  }
+  const GROUP_TXT = { term: 'nou-născut la termen', p1500: 'prematur >1500 g', p1000: 'prematur 1000–1500 g', p0: 'prematur <1000 g' };
+  function fluidRange(group, dayOfLife) {
+    if (dayOfLife <= 5) { const r = FLUID[group][Math.max(1, dayOfLife) - 1]; return { lo: r[0], hi: r[1], phase: 'faza I (tranziție), ziua ' + Math.max(1, dayOfLife) }; }
+    return group === 'term' ? { lo: 140, hi: 170, phase: 'faza II–III' } : { lo: 140, hi: 160, phase: 'faza II–III' };
+  }
+  function electroRec(group, dayOfLife) {
+    const d = Math.max(1, dayOfLife);
+    if (group === 'term') return d <= 3 ? { na: '0–2', k: '0–3' } : d <= 5 ? { na: '1–3', k: '2–3' } : { na: '2–3', k: '1–3 (1,5–3 în creștere stabilă)' };
+    if (group === 'p1500') return d <= 2 ? { na: '0–2 (3)', k: '0–3' } : d === 3 ? { na: '0–3', k: '0–3' } : d <= 5 ? { na: '2–5', k: '2–3' } : { na: '2–5 (3–5 în creștere stabilă)', k: '1–3' };
+    return d <= 2 ? { na: '0–2 (3)', k: '0–3' } : d === 3 ? { na: '0–5 (7)', k: '0–3' } : d <= 5 ? { na: '2–5 (7)', k: '2–3' } : { na: '2–5 (7)', k: '1–3 (2–5 în creștere stabilă)' };
+  }
+  // ESPGHAN 2018 aminoacizi, lipide, Ca/P/Mg
+  function aaRange(preterm, pna) {
+    if (preterm) return pna < 1 ? { lo: 1.5, hi: 3.5, txt: 'prematur, ziua 1: cel puțin 1,5 g/kg/zi' } : { lo: 2.5, hi: 3.5, txt: 'prematur, din ziua 2: 2,5–3,5 g/kg/zi' };
+    return { lo: 1.5, hi: 3, txt: 'la termen: 1,5–3 g/kg/zi' };
+  }
+  function mineralRec(preterm, pna) {
+    if (!preterm) return { ca: [0.8, 1.5], p: [0.7, 1.3], mg: [0.1, 0.2], txt: 'sugar 0–6 luni' };
+    return pna < 7 ? { ca: [0.8, 2.0], p: [1.0, 2.0], mg: [0.1, 0.2], txt: 'prematur, primele zile' } : { ca: [1.6, 3.5], p: [1.6, 3.5], mg: [0.2, 0.3], txt: 'prematur în creștere' };
+  }
+
+  /* ---------- Necesar recomandat (valori de start orientative, ESPGHAN 2018) ---------- */
+  function npRec(gaW, bwG, pna) {
+    const preterm = gaW < 37, d = pna + 1, grp = fluidGroup(gaW, bwG), fr = fluidRange(grp, d);
+    const pick = (arr) => arr[Math.min(d, arr.length) - 1];
+    const fl = Math.round((fr.lo + fr.hi) / 2 / 5) * 5;
+    const aa = preterm ? pick([2, 2.5, 3, 3.5]) : pick([1.5, 2, 2.5]);
+    const lip = preterm ? pick([1, 2, 3, 3.5]) : pick([1, 2, 3]);
+    const gir = preterm ? pick([6, 7, 8]) : pick([4, 5, 6]);
+    const na = preterm ? pick([1, 1, 2, 3]) : pick([1, 1, 1, 2, 2, 2.5]);
+    const k = d <= 3 ? 0 : 2;
+    const min = !preterm ? [1.2, 1, 0.15] : pna < 7 ? [1.5, 1.5, 0.15] : [2.2, 2, 0.25];
+    return { 'n-fl': fl, 'n-aa': aa, 'n-lip': lip, 'n-gir': gir, 'n-na': na, 'n-k': k, 'n-ca': min[0], 'n-p': min[1], 'n-mg': min[2], grp, day: d };
+  }
+
+  /* ---------- Nutriție parenterală ---------- */
+  function np(i) {
+    const kg = i.kg, r = { err: [], warn: [] };
+    r.Vtot = i.fluids * kg; r.Vent = i.enteral * kg; r.Voth = i.other * kg;
+    r.Vpn = r.Vtot - r.Vent - r.Voth;
+    r.Vlip = i.lip > 0 ? i.lip * kg * 100 / i.lipPct : 0;
+    r.Vvl = i.lip > 0 ? Math.min(i.vitalipid * kg, 10) : 0;
+    r.VlipLine = r.Vlip + r.Vvl;
+    r.Vaq = r.Vpn - r.VlipLine;
+    r.Vaa = i.aa * kg * 100 / i.aaPct;
+    r.naFromP = i.glyNa ? i.p * i.pNa : 0;
+    r.naNeed = Math.max(0, i.na - r.naFromP);
+    if (i.glyNa && r.naFromP > i.na + 1e-9) r.warn.push(`Glicerofosfatul aduce deja ${round(r.naFromP, 2)} mmol/kg/zi Na, peste ținta de Na.`);
+    r.VNa = r.naNeed * kg / i.naConc;
+    r.VK = i.k * kg / i.kConc;
+    r.VCa = i.ca * kg / i.caConc;
+    r.VP = i.p * kg / i.pConc;
+    r.VMg = i.mg * kg / i.mgConc;
+    r.Vsol = i.soluvit * kg;
+    r.Vped = i.peditrace * kg;
+    r.Vadd = r.Vaa + r.VNa + r.VK + r.VCa + r.VP + r.VMg + r.Vsol + r.Vped;
+    r.Vglu = r.Vaq - r.Vadd;
+    r.gluG = i.gir * 1.44 * kg;
+    if (r.Vpn <= 0) r.err.push('Volumul enteral și celelalte perfuzii acoperă tot necesarul de lichide: nu rămâne volum pentru NP.');
+    else if (r.Vaq <= 0) r.err.push('Lipidele ocupă tot volumul parenteral disponibil.');
+    else if (r.Vglu < 0) r.err.push('Aditivii (aminoacizi, electroliți, vitamine) depășesc volumul disponibil. Creșteți lichidele sau reduceți aportul.');
+    r.pctNeeded = r.Vglu > 0 ? r.gluG / r.Vglu * 100 : NaN;
+    r.recipe = r.Vglu > 0 ? mix(r.pctNeeded, i.stocks, r.Vglu) : null;
+    if (r.recipe && r.recipe.err === 'over') r.err.push(`Ar fi nevoie de glucoză ${round(r.pctNeeded, 1)}% în volumul rămas, peste cea mai concentrată soluție selectată (${r.recipe.max}%). Creșteți volumul sau reduceți GIR.`);
+    r.finalPct = r.Vaq > 0 ? r.gluG / r.Vaq * 100 : NaN;
+    const mOsm = r.gluG * 5.55 + r.Vaa * i.aaOsm / 1000 + r.VNa * i.naConc * 2 + r.VK * i.kConc * 2 + r.VCa * i.caConc * 3 + r.VP * i.pConc * (1 + i.pNa) + r.VMg * i.mgConc * 2;
+    r.osm = r.Vaq > 0 ? mOsm / (r.Vaq / 1000) : NaN;
+    r.kGlu = r.gluG * i.gluKcal / kg;
+    r.kAA = i.aa * 4;
+    r.kLip = r.Vlip * i.lipKcalMl / kg;
+    r.kPN = r.kGlu + r.kAA + r.kLip;
+    r.kEnt = i.enteral * i.entKcal / 100;
+    r.kTot = r.kPN + r.kEnt;
+    r.prot = i.aa + i.enteral * i.entProt / 100;
+    r.npePerG = i.aa > 0 ? (r.kGlu + r.kLip) / i.aa : NaN;
+    r.caP = i.p > 0 ? i.ca / i.p : NaN;
+    r.aqRate = r.Vaq / i.hours;
+    r.lipRate = r.VlipLine / i.lipHours;
+    r.prep = r.Vaq > 0 ? (r.Vaq + (i.overfill || 0)) / r.Vaq : 1;
+    return r;
+  }
+
+  /* ---------- Medicamente: reguli de interval (PMA, PNA, VG) ---------- */
+  // p = { pma: săptămâni împlinite, pna: zile, ga: săptămâni împlinite la naștere, g: greutate g }
+  const RULES = {
+    std(p) { // tabelul Neofax pentru beta-lactami
+      let h; if (p.pma <= 29) h = p.pna <= 28 ? 12 : 8; else if (p.pma <= 36) h = p.pna <= 14 ? 12 : 8; else if (p.pma <= 44) h = p.pna <= 7 ? 12 : 8; else h = 6;
+      return { h, why: 'tabel PMA/PNA (Neofax)' };
+    },
+    ampiRB(p) {
+      if (p.ga <= 34) return p.pna <= 7 ? { d: 50, h: 12, why: 'VG ≤34 săpt, PNA ≤7 z' } : { d: 75, h: 12, why: 'VG ≤34 săpt, PNA >7 z' };
+      return p.pna <= 28 ? { d: 50, h: 8, why: 'VG >34 săpt, PNA ≤28 z' } : { d: 50, h: 6, why: 'PNA >28 z' };
+    },
+    ampiMen(p) { return p.pna <= 7 ? { d: 100, h: 8, why: 'PNA ≤7 z' } : { d: 75, h: 6, why: 'PNA >7 z' }; },
+    genta(p) {
+      if (p.pma <= 29) return p.pna <= 7 ? { d: 5, h: 48, why: 'PMA ≤29, PNA 0–7 z' } : p.pna <= 28 ? { d: 4, h: 36, why: 'PMA ≤29, PNA 8–28 z' } : { d: 4, h: 24, why: 'PMA ≤29, PNA ≥29 z' };
+      if (p.pma <= 34) return p.pna <= 7 ? { d: 4.5, h: 36, why: 'PMA 30–34, PNA 0–7 z' } : { d: 4, h: 24, why: 'PMA 30–34, PNA ≥8 z' };
+      return { d: 4, h: 24, why: 'PMA ≥35' };
+    },
+    amika(p) {
+      if (p.pma <= 29) return p.pna <= 7 ? { d: 18, h: 48, why: 'PMA ≤29, PNA 0–7 z' } : p.pna <= 28 ? { d: 15, h: 36, why: 'PMA ≤29, PNA 8–28 z' } : { d: 15, h: 24, why: 'PMA ≤29, PNA ≥29 z' };
+      if (p.pma <= 34) return p.pna <= 7 ? { d: 18, h: 36, why: 'PMA 30–34, PNA 0–7 z' } : { d: 15, h: 24, why: 'PMA 30–34, PNA ≥8 z' };
+      return { d: 15, h: 24, why: 'PMA ≥35' };
+    },
+    vanco(p) {
+      let h; if (p.pma <= 29) h = p.pna <= 14 ? 18 : 12; else if (p.pma <= 36) h = p.pna <= 14 ? 12 : 8; else if (p.pma <= 44) h = p.pna <= 7 ? 12 : 8; else h = 6;
+      return { h, why: 'tabel PMA/PNA (Neofax)' };
+    },
+    mero(p) {
+      if (p.ga < 32) return p.pna < 14 ? { d: 20, h: 12, why: 'VG <32, PNA <14 z' } : { d: 20, h: 8, why: 'VG <32, PNA ≥14 z' };
+      return p.pna < 14 ? { d: 20, h: 8, why: 'VG ≥32, PNA <14 z' } : { d: 30, h: 8, why: 'VG ≥32, PNA ≥14 z' };
+    },
+    fluco(p) {
+      let h; if (p.pma <= 29) h = p.pna <= 14 ? 48 : 24; else if (p.pma <= 44) h = p.pna <= 7 ? 48 : 24; else h = 24;
+      return { h, why: 'tabel PMA/PNA' };
+    },
+    acv(p) { return p.pma < 30 ? { h: 12, why: 'PMA <30' } : { h: 8, why: 'PMA ≥30' }; },
+    furo(p) { return p.pma < 31 ? { h: 24, why: 'PMA <31' } : { h: 12, why: 'PMA ≥31' }; },
+    para(p) { return p.pma < 33 ? { h: 12, why: 'PMA 28–32', max: 22.5 } : p.pma <= 36 ? { h: 8, why: 'PMA 33–36', max: 40 } : { h: 6, why: 'PMA ≥37', max: 40 }; },
+    vitk(p) { return p.g >= 1500 ? { fixed: 1, why: '≥1500 g' } : p.g >= 1000 ? { fixed: 0.5, why: '1000–1499 g' } : { d: 0.3, why: '<1000 g: 0,3 mg/kg' }; }
+  };
+  function drugDose(reg, p) {
+    const base = { d: reg.d, h: reg.h, txt: reg.ht, why: '' };
+    if (reg.rule && RULES[reg.rule]) Object.assign(base, Object.fromEntries(Object.entries(RULES[reg.rule](p)).filter(([, v]) => v !== undefined)));
+    return base;
+  }
+
+  /* ---------- Perfuzii continue ---------- */
+  const PER = u => u === 'mcg/kg/min' ? 60 : 1;
+  const toBase = (v, su, base) => (base === 'mcg' && su === 'mg/ml') ? v * 1000 : (base === 'mg' && su === 'mcg/ml') ? v / 1000 : v;
+  function infusion({ dose, unit, kg, vol, rate, stockBase }) {
+    const perH = dose * kg * PER(unit);
+    const conc = perH / rate;
+    const amount = conc * vol;
+    const stockMl = amount / stockBase;
+    return { perH, conc, amount, stockMl, dil: vol - stockMl, oneMlH: conc / (kg * PER(unit)), mlDay: rate * 24, mlKgDay: rate * 24 / kg };
+  }
+  const doseFromRate = (rate, conc, kg, unit) => rate * conc / (kg * PER(unit));
+
+  /* ---------- Echilibru acido-bazic ---------- */
+  const hco3HH = (pH, pco2) => 0.0307 * pco2 * Math.pow(10, pH - 6.1);
+  function acidBase(o) {
+    const r = { steps: [], extra: [] };
+    const calc = hco3HH(o.pH, o.pco2);
+    const h = ok(o.hco3) ? o.hco3 : calc;
+    r.h = h; r.hCalc = calc; r.hSrc = ok(o.hco3) ? 'măsurat' : 'calculat (Henderson–Hasselbalch)';
+    if (ok(o.hco3) && Math.abs(o.hco3 - calc) > 3) r.extra.push({ s: 'warn', t: `HCO₃ măsurat (${round(o.hco3, 1)}) diferă de cel calculat din pH și pCO₂ (${round(calc, 1)}). Verificați transcrierea valorilor.` });
+    const acid = o.pH < 7.35, alk = o.pH > 7.45;
+    const rA = o.pco2 > 45, rK = o.pco2 < 35, mA = h < 20, mK = h > 26;
+    let v = '', sev = 'ok';
+    r.steps.push(`pH ${fmtN(o.pH, 2)}: ${acid ? 'acidemie' : alk ? 'alcalemie' : 'în limite normale (7,35–7,45)'}`);
+    if (acid) {
+      sev = o.pH < 7.2 ? 'bad' : 'warn';
+      if (rA && mA) { v = 'Acidoză mixtă: respiratorie și metabolică'; r.steps.push('pCO₂ crescut și HCO₃ scăzut: ambele componente contribuie la acidemie.'); }
+      else if (rA) {
+        const ac = 24 + 0.1 * (o.pco2 - 40), ch = 24 + 0.35 * (o.pco2 - 40);
+        r.steps.push(`Primar respirator (pCO₂ ${fmtN(o.pco2, 0)} mmHg). HCO₃ așteptat: acut ≈ ${fmtN(ac, 1)}, cronic ≈ ${fmtN(ch, 1)} mmol/L.`);
+        if (h > ch + 2) v = 'Acidoză respiratorie cu alcaloză metabolică asociată';
+        else if (h >= ch - 2) v = 'Acidoză respiratorie cronică, compensată metabolic';
+        else if (h > ac + 2) v = 'Acidoză respiratorie parțial compensată';
+        else if (h >= ac - 2) v = 'Acidoză respiratorie acută';
+        else v = 'Acidoză respiratorie cu acidoză metabolică asociată';
+      } else if (mA) {
+        const ex = 1.5 * h + 8;
+        r.steps.push(`Primar metabolic (HCO₃ ${fmtN(h, 1)}). pCO₂ așteptat (Winter): ${fmtN(ex - 2, 0)}–${fmtN(ex + 2, 0)} mmHg.`);
+        if (o.pco2 > ex + 2) v = 'Acidoză metabolică cu acidoză respiratorie asociată (compensare respiratorie insuficientă)';
+        else if (o.pco2 < ex - 2) v = 'Acidoză metabolică cu alcaloză respiratorie asociată';
+        else v = 'Acidoză metabolică, compensată respirator';
+      } else v = 'Acidemie ușoară, fără o componentă clară (verificați BE)';
+    } else if (alk) {
+      sev = o.pH > 7.55 ? 'bad' : 'warn';
+      if (rK && mK) { v = 'Alcaloză mixtă: respiratorie și metabolică'; }
+      else if (rK) {
+        const ac = 24 - 0.2 * (40 - o.pco2), ch = 24 - 0.4 * (40 - o.pco2);
+        r.steps.push(`Primar respirator (pCO₂ ${fmtN(o.pco2, 0)} mmHg). HCO₃ așteptat: acut ≈ ${fmtN(ac, 1)}, cronic ≈ ${fmtN(ch, 1)} mmol/L.`);
+        if (h > ac + 2) v = 'Alcaloză respiratorie cu alcaloză metabolică asociată';
+        else if (h >= ac - 2) v = 'Alcaloză respiratorie acută (hiperventilație)';
+        else if (h > ch + 2) v = 'Alcaloză respiratorie parțial compensată';
+        else if (h >= ch - 2) v = 'Alcaloză respiratorie cronică, compensată';
+        else v = 'Alcaloză respiratorie cu acidoză metabolică asociată';
+      } else if (mK) {
+        const ex = 0.7 * h + 21;
+        r.steps.push(`Primar metabolic (HCO₃ ${fmtN(h, 1)}). pCO₂ așteptat: ${fmtN(ex - 2, 0)}–${fmtN(ex + 2, 0)} mmHg.`);
+        if (o.pco2 > ex + 2) v = 'Alcaloză metabolică cu acidoză respiratorie asociată';
+        else if (o.pco2 < ex - 2) v = 'Alcaloză metabolică cu alcaloză respiratorie asociată';
+        else v = 'Alcaloză metabolică, compensată respirator';
+      } else v = 'Alcalemie ușoară, fără o componentă clară';
+    } else {
+      if (rA && mK) { v = 'pH normal cu pCO₂ și HCO₃ crescute: acidoză respiratorie + alcaloză metabolică (sau compensare completă)'; sev = 'warn'; }
+      else if (rK && mA) { v = 'pH normal cu pCO₂ și HCO₃ scăzute: alcaloză respiratorie + acidoză metabolică'; sev = 'warn'; }
+      else if (rA || rK || mA || mK) { v = 'pH normal, cu ' + [rA && 'pCO₂ crescut', rK && 'pCO₂ scăzut', mA && 'HCO₃ scăzut', mK && 'HCO₃ crescut'].filter(Boolean).join(', ') + ' (tulburare compensată sau mixtă)'; sev = 'warn'; }
+      else v = 'Echilibru acido-bazic în limite normale';
+    }
+    r.verdict = v; r.sev = sev;
+    if (ok(o.na) && ok(o.cl)) {
+      const ag = o.na - (o.cl + h);
+      const agc = ok(o.alb) ? ag + 2.5 * (4 - o.alb) : ag;
+      r.ag = ag; r.agc = agc;
+      let t = `Gaura anionică: ${fmtN(ag, 1)} mmol/L` + (ok(o.alb) ? `, corectată pentru albumină ${fmtN(agc, 1)}` : '') + ' (normal ≈ 8–16).';
+      let s = 'ok';
+      if (agc > 16) {
+        s = 'warn'; t += ' Crescută: acizi neevaluați (lactat, cetoacizi, insuficiență renală, erori înnăscute de metabolism).';
+        if (h < 24) { const dr = (agc - 12) / (24 - h); r.dr = dr; t += ` Raport delta ${fmtN(dr, 1)}: ` + (dr < 0.4 ? 'predomină acidoza hipercloremică.' : dr < 0.8 ? 'acidoză cu AG crescut + acidoză hipercloremică.' : dr <= 2 ? 'acidoză cu AG crescut „pură”.' : 'acidoză cu AG crescut + alcaloză metabolică (sau acidoză respiratorie cronică compensată).'); }
+      } else if (mA) t += ' Acidoză cu AG normal (hipercloremică): pierderi de bicarbonat renale (imaturitate tubulară, ATR) sau digestive, aport mare de clor.';
+      r.extra.push({ s, t });
+    }
+    if (ok(o.be)) r.extra.push({ s: o.be < -4 || o.be > 4 ? 'warn' : 'ok', t: `BE ${o.be > 0 ? '+' : ''}${fmtN(o.be, 1)} mmol/L: ${o.be < -4 ? 'deficit de baze (componentă metabolică acidă)' : o.be > 4 ? 'exces de baze (componentă metabolică alcalină)' : 'în limite (−4…+4)'}.` });
+    if (ok(o.lac)) r.extra.push({ s: o.lac >= 4 ? 'bad' : o.lac > 2 ? 'warn' : 'ok', t: `Lactat ${fmtN(o.lac, 1)} mmol/L: ${o.lac >= 4 ? 'semnificativ crescut (hipoperfuzie/hipoxie tisulară?)' : o.lac > 2 ? 'crescut' : 'normal'}.` });
+    if (o.sample === 'cord') {
+      const crit = o.pH < 7.0 || (ok(o.be) && o.be <= -12);
+      r.extra.push({ s: crit ? 'bad' : 'ok', t: crit ? 'Sânge din cordon: acidemie fetală semnificativă (pH <7,00 și/sau BE ≤ −12). ' + (ok(o.be) && o.be <= -16 || o.pH < 7.0 ? 'Îndeplinește criteriul de acidoză pentru evaluarea hipotermiei terapeutice (dacă VG ≥36 săpt).' : '') : 'Sânge din cordon: fără acidemie semnificativă.' });
+    }
+    if (o.sample === 'cap' || o.sample === 'ven') r.extra.push({ s: 'info', t: 'Probă ' + (o.sample === 'cap' ? 'capilară' : 'venoasă') + ': pCO₂ tinde să fie cu ~4–6 mmHg mai mare și pH-ul ușor mai mic decât în sângele arterial; pO₂ nu este interpretabil.' });
+    return r;
+  }
+
+  /* ---------- Respirator ---------- */
+  const oi = (map, fio2, pao2) => map * fio2 / pao2;
+  const osi = (map, fio2, spo2) => map * fio2 / spo2;
+  const pAlv = (fio2, paco2, patm = 760) => fio2 / 100 * (patm - 47) - paco2 / 0.8;
+  const mapVent = (pip, peep, ti, rate) => peep + (pip - peep) * ti / (60 / rate);
+
+  /* ---------- Scoruri ---------- */
+  function nsofa({ intub, spo2, fio2, ino, ster, plt }) {
+    const sf = spo2 / (fio2 / 100);
+    const r = !intub ? 0 : sf >= 300 ? 0 : sf >= 200 ? 2 : sf >= 150 ? 4 : sf >= 100 ? 6 : 8;
+    const c = ino === 0 ? (ster ? 1 : 0) : ino === 1 ? (ster ? 3 : 2) : (ster ? 4 : 3);
+    const hm = plt >= 150 ? 0 : plt >= 100 ? 1 : plt >= 50 ? 2 : 3;
+    return { sf, r, c, h: hm, total: r + c + hm };
+  }
+  function snappe({ map, temp, pao2, fio2, ph, seiz, uo, bw, sga, apgar5 }) {
+    const pts = {};
+    pts.map = map >= 30 ? 0 : map >= 20 ? 9 : 19;
+    const tf = temp * 9 / 5 + 32; // pragurile originale sunt în °F
+    pts.temp = tf > 95.6 ? 0 : tf >= 95 ? 8 : 15;
+    const pf = pao2 / fio2; // FiO2 în %
+    pts.pf = pf >= 2.5 ? 0 : pf >= 1 ? 5 : pf >= 0.3 ? 16 : 28;
+    pts.ph = ph >= 7.2 ? 0 : ph >= 7.1 ? 7 : 16;
+    pts.seiz = seiz ? 19 : 0;
+    pts.uo = uo >= 1 ? 0 : uo >= 0.1 ? 5 : 18;
+    const snap = pts.map + pts.temp + pts.pf + pts.ph + pts.seiz + pts.uo;
+    pts.bw = bw >= 1000 ? 0 : bw >= 750 ? 10 : 17;
+    pts.sga = sga ? 12 : 0;
+    pts.apgar = apgar5 < 7 ? 18 : 0;
+    return { pts, pf, tf, snap, snappe: snap + pts.bw + pts.sga + pts.apgar };
+  }
+
+  /* ---------- Proceduri ---------- */
+  function ett(gaW, kg) {
+    const size = (gaW < 28 || kg < 1) ? '2,5' : (gaW <= 34 || kg <= 2) ? '3,0' : '3,5';
+    const T = [[24, 5.5], [26, 6.0], [29, 6.5], [32, 7.0], [34, 7.5], [37, 8.0], [40, 8.5], [43, 9.0]];
+    let depth = 9.0; for (const [g, d] of T) { if (gaW <= g) { depth = d; break; } }
+    return { size, depth, depthW: kg + 6 };
+  }
+  const uac = kg => 3 * kg + 9;
+  const uacLow = kg => kg + 7;
+  const uvc = kg => uac(kg) / 2 + 1;
+  const uvcAlt = kg => 1.5 * kg + 5.5;
+
+  /* ---------- Creștere ---------- */
+  const lmsZ = (x, L, M, S) => Math.abs(L) < 1e-9 ? Math.log(x / M) / S : (Math.pow(x / M, L) - 1) / (L * S);
+  const lmsX = (z, L, M, S) => Math.abs(L) < 1e-9 ? M * Math.exp(S * z) : M * Math.pow(1 + L * S * z, 1 / L);
+  function cdf(z) { // aproximare Abramowitz–Stegun 7.1.26
+    const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
+    const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z / 2);
+    return z >= 0 ? (1 + y) / 2 : (1 - y) / 2;
+  }
+  function lmsAt(rows, age) { // interpolare liniară în tabelul LMS sortat
+    if (!rows || !rows.length) return null;
+    if (age < rows[0].a || age > rows[rows.length - 1].a) return null;
+    for (let i = 0; i < rows.length - 1; i++) {
+      const a = rows[i], b = rows[i + 1];
+      if (age >= a.a && age <= b.a) { const f = b.a === a.a ? 0 : (age - a.a) / (b.a - a.a); return { L: a.L + f * (b.L - a.L), M: a.M + f * (b.M - a.M), S: a.S + f * (b.S - a.S) }; }
+    }
+    return rows[rows.length - 1];
+  }
+  const gvExp = (w1, w2, days) => 1000 * Math.log(w2 / w1) / days;
+
+  /* ---------- formatare ---------- */
+  function round(x, d) { const f = Math.pow(10, d); return Math.round(x * f) / f; }
+  function fmtN(x, d = 1) { if (!ok(x)) return '—'; return x.toLocaleString('ro-RO', { minimumFractionDigits: 0, maximumFractionDigits: d }); }
+  function fml(x) { if (!ok(x)) return '—'; const a = Math.abs(x); return fmtN(x, a < 1 ? 2 : a < 100 ? 1 : 0); }
+
+  return { ok, num, pmaDays, wd, weightClass, gir, pctForGir, mix, girRange, fluidGroup, GROUP_TXT, fluidRange, electroRec, aaRange, mineralRec, npRec, np, RULES, drugDose, PER, toBase, infusion, doseFromRate, hco3HH, acidBase, oi, osi, pAlv, mapVent, nsofa, snappe, ett, uac, uacLow, uvc, uvcAlt, lmsZ, lmsX, cdf, lmsAt, gvExp, round, fmtN, fml };
+})();
+if (typeof module !== 'undefined') module.exports = NC;
+
+/* NeoCalc — biblioteca de medicamente (valori implicite; se verifică cu protocolul secției) */
+const DRUG_GROUPS = [['ab', 'Antiinfecțioase'], ['resp', 'Respirator'], ['cv', 'Cardiovascular și renal'], ['an', 'Analgezie și sedare'], ['neuro', 'Anticonvulsivante'], ['el', 'Electroliți și metabolic'], ['other', 'Altele']];
+const DRUGS = [
+  { id: 'ampi', n: 'Ampicilină', c: 'ab', st: 100, stl: 'flacon 1 g + 10 ml apă pentru preparate injectabile ≈ 100 mg/ml', fin: null, adm: 'IV lent în 3–5 min (≤100 mg/ml) sau PEV în 15–30 min',
+    regs: [{ n: 'Sepsis (fără meningită)', rule: 'ampiRB' }, { n: 'Meningită cu streptococ de grup B', rule: 'ampiMen' }],
+    note: 'În sepsisul precoce se asociază de regulă cu un aminoglicozid.', src: 'AAP Red Book 2021; Neofax' },
+  { id: 'genta', n: 'Gentamicină', c: 'ab', st: 40, stl: 'fiolă 80 mg/2 ml', fin: 2, dl: 'SF 0,9% sau G5%', adm: 'PEV în 30 min',
+    regs: [{ n: 'Doză standard', rule: 'genta' }],
+    note: 'Hipotermie terapeutică, insuficiență renală sau ibuprofen/indometacin asociat: interval mai lung, ghidat de nivelul seric.', src: 'Neofax (tabel PMA/PNA)' },
+  { id: 'amika', n: 'Amikacină', c: 'ab', st: 250, stl: 'fiolă 500 mg/2 ml', fin: 5, dl: 'SF 0,9% sau G5%', adm: 'PEV în 30 min',
+    regs: [{ n: 'Doză standard', rule: 'amika' }], note: 'Monitorizați nivelul seric și funcția renală.', src: 'Neofax (tabel PMA/PNA)' },
+  { id: 'vanco', n: 'Vancomicină', c: 'ab', st: 50, stl: 'flacon 500 mg + 10 ml = 50 mg/ml', fin: 5, dl: 'SF 0,9% sau G5%', adm: 'PEV în 60 min',
+    regs: [{ n: 'Bacteriemie', d: 10, rule: 'vanco' }, { n: 'Meningită', d: 15, rule: 'vanco' }],
+    note: 'Nivel seric înaintea dozei a 3-a sau a 4-a; monitorizați funcția renală.', src: 'Neofax (tabel PMA/PNA)' },
+  { id: 'cefo', n: 'Cefotaximă', c: 'ab', st: 100, stl: 'flacon 1 g + 10 ml ≈ 100 mg/ml', fin: 40, dl: 'SF 0,9% sau G5%', adm: 'IV lent în 3–5 min sau PEV în 30 min',
+    regs: [{ n: 'Sepsis', d: 50, rule: 'std' }], src: 'Neofax (tabel PMA/PNA)' },
+  { id: 'ceftaz', n: 'Ceftazidim', c: 'ab', st: 100, stl: 'flacon 1 g + 10 ml ≈ 100 mg/ml', fin: 40, dl: 'SF 0,9% sau G5%', adm: 'IV lent în 3–5 min sau PEV în 30 min',
+    regs: [{ n: 'Sepsis', d: 50, rule: 'std' }], src: 'Neofax (tabel PMA/PNA)' },
+  { id: 'mero', n: 'Meropenem', c: 'ab', st: 50, stl: 'flacon 500 mg + 10 ml = 50 mg/ml', fin: 20, dl: 'SF 0,9%', adm: 'PEV în 30 min',
+    regs: [{ n: 'Sepsis', rule: 'mero' }, { n: 'Meningită sau Pseudomonas', d: 40, h: 8 }], src: 'Neofax (Smith 2011)' },
+  { id: 'fluco', n: 'Fluconazol', c: 'ab', st: 2, stl: 'soluție perfuzabilă 2 mg/ml', fin: null, adm: 'PEV în 30–60 min',
+    regs: [{ n: 'Tratament: încărcare', d: 25, ht: 'doză unică, urmată de întreținere' }, { n: 'Tratament: întreținere', d: 12, rule: 'fluco' }, { n: 'Profilaxie (ELBW)', d: 3, r: [3, 6], ht: 'de 2 ori pe săptămână' }],
+    src: 'Neofax; Kaufman 2005' },
+  { id: 'acv', n: 'Aciclovir', c: 'ab', st: 25, stl: 'flacon 250 mg + 10 ml = 25 mg/ml', fin: 5, dl: 'SF 0,9% sau G5%', adm: 'PEV în 60 min',
+    regs: [{ n: 'Infecție cu HSV', d: 20, rule: 'acv' }], note: '14 zile în forma cutaneo-mucoasă, 21 de zile în forma SNC sau diseminată. Hidratare adecvată.', src: 'Neofax' },
+  { id: 'caf', n: 'Cafeină citrat', c: 'resp', st: 20, stl: '20 mg/ml cafeină citrat (= 10 mg/ml cafeină bază)', fin: null, adm: 'încărcare: PEV în 30 min; întreținere: PEV în 10 min sau oral',
+    regs: [{ n: 'Încărcare', d: 20, ht: 'doză unică' }, { n: 'Întreținere', d: 5, r: [5, 10], h: 24, ht: 'începând la 24 h după încărcare' }],
+    note: 'Dozele sunt exprimate ca cafeină citrat.', src: 'Neofax; studiul CAP' },
+  { id: 'curo', n: 'Poractant alfa (Curosurf)', c: 'resp', st: 80, stl: '80 mg/ml', fin: null, adm: 'intratraheal (INSURE sau LISA)',
+    regs: [{ n: 'Doza inițială', d: 200, ht: 'doză unică (2,5 ml/kg)' }, { n: 'Doză repetată', d: 100, ht: 'la 12 h dacă persistă necesarul de O₂, max. 2 doze suplimentare' }],
+    src: 'RCP Curosurf; Consensul european SDR 2022' },
+  { id: 'surv', n: 'Beractant (Survanta)', c: 'resp', st: 25, stl: '25 mg/ml', fin: null, adm: 'intratraheal',
+    regs: [{ n: 'Doză', d: 100, ht: '4 ml/kg; se poate repeta la 6 h, max. 4 doze' }], src: 'RCP Survanta' },
+  { id: 'ibu', n: 'Ibuprofen IV (PCA)', c: 'cv', st: 5, stl: '5 mg/ml (Pedea)', fin: null, adm: 'PEV în 15 min',
+    regs: [{ n: 'Cură standard: doza 1', d: 10, ht: 'apoi 5 mg/kg la 24 h și la 48 h' }, { n: 'Cură standard: dozele 2 și 3', d: 5, h: 24 }, { n: 'Doze mari: doza 1', d: 20, ht: 'apoi 10 mg/kg la 24 h și la 48 h' }, { n: 'Doze mari: dozele 2 și 3', d: 10, h: 24 }],
+    note: 'Contraindicat în hemoragie activă, trombocitopenie severă, insuficiență renală, ECUN suspectată.', src: 'RCP Pedea; Neofax' },
+  { id: 'furo', n: 'Furosemid', c: 'cv', st: 10, stl: 'fiolă 20 mg/2 ml', fin: 1, dl: 'SF 0,9%', adm: 'IV lent în 1–2 min',
+    regs: [{ n: 'Doză uzuală', d: 1, r: [0.5, 2], rule: 'furo' }], src: 'Neofax' },
+  { id: 'hc', n: 'Hidrocortizon', c: 'cv', st: 50, stl: 'flacon 100 mg + 2 ml = 50 mg/ml', fin: 1, dl: 'SF 0,9%', adm: 'IV lent',
+    regs: [{ n: 'Hipotensiune refractară', d: 1, h: 8 }, { n: 'Profilaxie DBP (PREMILOC): zilele 1–7', d: 0.5, h: 12 }, { n: 'PREMILOC: zilele 8–10', d: 0.5, h: 24 }],
+    src: 'Neofax; Baud 2016 (PREMILOC)' },
+  { id: 'para', n: 'Paracetamol IV', c: 'an', st: 10, stl: '10 mg/ml', fin: null, adm: 'PEV în 15 min',
+    regs: [{ n: 'Analgezie', d: 10, rule: 'para' }, { n: 'Închiderea PCA', d: 15, h: 6, ht: '3–7 zile' }],
+    note: 'Doză de încărcare opțională: 20 mg/kg. Doza zilnică maximă depinde de PMA.', src: 'Neofax' },
+  { id: 'morf', n: 'Morfină (bolus)', c: 'an', iso: 'op', st: 10, stl: 'verificați fiola disponibilă (10 sau 20 mg/ml)', fin: 0.1, dl: 'SF 0,9%', adm: 'IV lent, minimum 5 min',
+    regs: [{ n: 'Analgezie', d: 0.05, r: [0.05, 0.1], ht: 'la 4–6 h, la nevoie' }], src: 'Neofax' },
+  { id: 'fent', n: 'Fentanil (bolus)', c: 'an', iso: 'op', u: 'mcg', st: 50, stl: '50 mcg/ml', fin: 5, dl: 'SF 0,9%', adm: 'IV lent în 3–5 min (rigiditate toracică la administrare rapidă)',
+    regs: [{ n: 'Analgezie sau premedicație', d: 1, r: [0.5, 3], ht: 'la 2–4 h, la nevoie' }], src: 'Neofax' },
+  { id: 'mida', n: 'Midazolam (bolus)', c: 'an', iso: 'bz', st: 5, stl: 'fiolă 5 mg/ml', fin: 0.5, dl: 'SF 0,9% sau G5%', adm: 'IV lent, minimum 5 min',
+    regs: [{ n: 'Sedare', d: 0.1, r: [0.05, 0.15], ht: 'la 2–4 h, la nevoie' }], note: 'Risc de hipotensiune, mai ales la prematuri și în asociere cu opioide.', src: 'Neofax' },
+  { id: 'atro', n: 'Atropină', c: 'an', iso: 'ac', st: 1, stl: 'fiolă 1 mg/ml', fin: 0.1, dl: 'SF 0,9%', adm: 'IV rapid',
+    regs: [{ n: 'Premedicație intubație / bradicardie vagală', d: 0.02, r: [0.01, 0.03], ht: 'doză unică' }], src: 'Neofax' },
+  { id: 'pheno', n: 'Fenobarbital', c: 'neuro', st: 100, stl: 'verificați concentrația fiolei disponibile', fin: 10, dl: 'SF 0,9%', adm: 'PEV în 15–20 min',
+    regs: [{ n: 'Încărcare', d: 20, ht: 'doză unică; se pot adăuga 5–10 mg/kg, până la 40 mg/kg în total' }, { n: 'Întreținere', d: 4, r: [3, 5], h: 24, ht: 'începând la 12–24 h după încărcare' }],
+    src: 'Neofax' },
+  { id: 'caglu', n: 'Gluconat de calciu 10%', c: 'el', st: 100, stl: '100 mg/ml (0,225 mmol Ca/ml)', fin: 50, dl: 'SF 0,9% sau G5%', adm: 'PEV în 10–30 min, cu monitorizare ECG',
+    regs: [{ n: 'Hipocalcemie simptomatică', d: 100, r: [100, 200], ht: 'se poate repeta la 6–8 h' }, { n: 'Hiperkaliemie (stabilizare de membrană)', d: 100, ht: 'doză unică, se poate repeta' }],
+    note: 'Extravazarea produce necroză. Nu se amestecă cu bicarbonat sau fosfați.', src: 'Neofax' },
+  { id: 'bic', n: 'Bicarbonat de sodiu 8,4%', c: 'el', u: 'mmol', st: 1, stl: '1 mmol/ml', fin: 0.5, dl: 'apă distilată (1:1 → 4,2%)', adm: 'PEV lent, minimum 30 min',
+    regs: [{ n: 'Acidoză metabolică documentată', d: 1, r: [1, 2], ht: 'în funcție de gazele sanguine' }],
+    note: 'Numai cu ventilație adecvată. Nu mai figurează în resuscitarea neonatală (ERC 2025). Deficit ≈ 0,3 × kg × |BE|; se corectează inițial jumătate.', src: 'Neofax; ERC 2025' },
+  { id: 'nalox', n: 'Naloxonă', c: 'other', st: 0.4, stl: 'fiolă 0,4 mg/ml', fin: null, adm: 'IV sau IM',
+    regs: [{ n: 'Depresie respiratorie indusă de opioide', d: 0.1, ht: 'se poate repeta la 2–3 min' }],
+    note: 'Nu face parte din resuscitarea inițială. Contraindicată la nou-născutul din mamă dependentă de opioide.', src: 'Neofax' },
+  { id: 'vitk', n: 'Vitamina K1', c: 'other', st: 10, stl: 'Konakion MM pediatric 2 mg/0,2 ml', fin: null, adm: 'IM',
+    regs: [{ n: 'Profilaxie la naștere', rule: 'vitk', ht: 'doză unică' }], src: 'Neofax' }
+];
+
+/* perfuzii continue */
+const INF = [
+  { id: 'dopa', n: 'Dopamină', u: 'mcg/kg/min', b: 'mcg', def: 5, r: [2, 20], steps: [2, 5, 7.5, 10, 15, 20], st: 40, su: 'mg/ml', stl: 'verificați fiola (ex. 200 mg/5 ml)', dl: 'G5% sau SF 0,9%', iso: 'va' },
+  { id: 'dobu', n: 'Dobutamină', u: 'mcg/kg/min', b: 'mcg', def: 5, r: [2, 20], steps: [2, 5, 7.5, 10, 15, 20], st: 12.5, su: 'mg/ml', stl: '250 mg/20 ml', dl: 'G5% sau SF 0,9%', iso: 'va' },
+  { id: 'adre', n: 'Adrenalină', u: 'mcg/kg/min', b: 'mcg', def: 0.1, r: [0.05, 1], steps: [0.05, 0.1, 0.2, 0.3, 0.5, 1], st: 1, su: 'mg/ml', stl: 'fiolă 1 mg/ml', dl: 'G5% sau SF 0,9%', iso: 'va' },
+  { id: 'nora', n: 'Noradrenalină', u: 'mcg/kg/min', b: 'mcg', def: 0.1, r: [0.05, 1], steps: [0.05, 0.1, 0.2, 0.3, 0.5, 1], st: 1, su: 'mg/ml', stl: '1 mg/ml bază (= 2 mg/ml tartrat)', dl: 'G5%', iso: 'va' },
+  { id: 'milr', n: 'Milrinonă', u: 'mcg/kg/min', b: 'mcg', def: 0.5, r: [0.25, 0.75], steps: [0.25, 0.33, 0.5, 0.75], st: 1, su: 'mg/ml', stl: 'fiolă 10 mg/10 ml', dl: 'G5% sau SF 0,9%' },
+  { id: 'pge', n: 'Alprostadil (PGE1)', u: 'mcg/kg/min', b: 'mcg', def: 0.05, r: [0.01, 0.1], steps: [0.01, 0.025, 0.05, 0.1], st: 500, su: 'mcg/ml', stl: 'verificați produsul (500 mcg/ml sau pulbere 20 mcg)', dl: 'G5% sau SF 0,9%', note: 'Începeți cu 0,05–0,1 și reduceți la cea mai mică doză eficientă (0,01–0,05). Risc de apnee.' },
+  { id: 'morf', n: 'Morfină', u: 'mcg/kg/h', b: 'mcg', def: 10, r: [10, 20], steps: [5, 10, 15, 20], st: 10, su: 'mg/ml', stl: 'verificați fiola (10 sau 20 mg/ml)', dl: 'G5% sau SF 0,9%', iso: 'op' },
+  { id: 'fent', n: 'Fentanil', u: 'mcg/kg/h', b: 'mcg', def: 1, r: [0.5, 3], steps: [0.5, 1, 2, 3], st: 50, su: 'mcg/ml', stl: '50 mcg/ml', dl: 'G5% sau SF 0,9%', iso: 'op' },
+  { id: 'mida', n: 'Midazolam', u: 'mcg/kg/h', b: 'mcg', def: 30, r: [10, 60], steps: [10, 20, 30, 60], st: 5, su: 'mg/ml', stl: 'fiolă 5 mg/ml', dl: 'G5% sau SF 0,9%', iso: 'bz', note: 'Sub 32 de săptămâni: 10–30 mcg/kg/h; peste 32 de săptămâni: 30–60 mcg/kg/h.' },
+  { id: 'insu', n: 'Insulină rapidă', u: 'U/kg/h', b: 'U', def: 0.05, r: [0.01, 0.1], steps: [0.01, 0.02, 0.05, 0.1], st: 100, su: 'U/ml', stl: '100 U/ml', dl: 'SF 0,9%', note: 'Saturați tubulatura cu soluția înainte de pornire. Glicemie la 1 h după fiecare modificare.' },
+  { id: 'x1', n: 'Alt medicament (mcg/kg/min)', u: 'mcg/kg/min', b: 'mcg', def: 1, r: null, st: 1, su: 'mg/ml', stl: '', dl: '' },
+  { id: 'x2', n: 'Alt medicament (mcg/kg/h)', u: 'mcg/kg/h', b: 'mcg', def: 1, r: null, st: 1, su: 'mg/ml', stl: '', dl: '' },
+  { id: 'x3', n: 'Alt medicament (mg/kg/h)', u: 'mg/kg/h', b: 'mg', def: 0.1, r: null, st: 10, su: 'mg/ml', stl: '', dl: '' }
+];
+
+{
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const { ok, num, fmtN, fml } = NC;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem('neocalc:' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('neocalc:' + k, JSON.stringify(v)); } catch (e) { /* stocare indisponibilă */ } },
+    del(k) { try { localStorage.removeItem('neocalc:' + k); } catch (e) { /* */ } }
+  };
+  let VALS = LS.get('vals', {});
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const V = (id, d) => has(VALS, id) ? VALS[id] : d;
+
+  /* ---------- constructori de câmpuri ---------- */
+  const F = (id, label, unit, def, o = {}) => `<label class="f"><span class="l">${label}</span><span class="ib"><input id="${id}" inputmode="decimal" autocomplete="off" spellcheck="false" value="${esc(V(id, def))}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}>${unit ? `<span class="u">${unit}</span>` : ''}</span>${o.hint ? `<span class="h">${o.hint}</span>` : ''}</label>`;
+  const SEL = (id, label, opts, def) => { const cur = String(V(id, def)); return `<label class="f"><span class="l">${label}</span><select id="${id}">${opts.map(([v, t]) => `<option value="${esc(v)}"${String(v) === cur ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`; };
+  const CHK = (id, label, def) => `<label class="ck"><input type="checkbox" id="${id}"${V(id, def) ? ' checked' : ''}><span>${label}</span></label>`;
+  const STOCKS = [[0, 'Apă distilată'], [5, 'G 5%'], [10, 'G 10%'], [20, 'G 20%'], [33, 'G 33%'], [40, 'G 40%'], [50, 'G 50%']];
+  const STOCK_CHIPS = (p, defs) => STOCKS.map(([v, t]) => CHK(`${p}-s${v}`, t, defs.includes(v))).join('');
+  const stocksOf = p => STOCKS.filter(([v]) => gc(`${p}-s${v}`)).map(([v]) => v);
+  const g = id => num($('#' + id)?.value);
+  const gs = id => $('#' + id)?.value;
+  const gc = id => !!$('#' + id)?.checked;
+  const put = (id, html) => { const e = $('#' + id); if (e) e.innerHTML = html; };
+  const msg = (s, t) => `<p class="msg ${s}">${t}</p>`;
+  const chip = (s, t) => `<span class="chip ${s}">${t}</span>`;
+  const needPt = () => msg('warn', 'Completați greutatea și vârsta gestațională în fișa pacientului (sus).');
+  const glu = pct => pct === 0 ? 'Apă distilată' : `Glucoză ${fmtN(pct, 1)}%`;
+
+  /* ---------- pacientul ---------- */
+  let P = {};
+  function readPatient() {
+    const w = g('p-w'), bw0 = g('p-bw'), gaW = g('p-ga'), gaD = ok(g('p-gad')) ? g('p-gad') : 0, pna = ok(g('p-pna')) ? g('p-pna') : 0;
+    const valid = ok(w) && w >= 300 && w <= 7000 && ok(gaW) && gaW >= 22 && gaW <= 44 && gaD >= 0 && gaD <= 6 && pna >= 0 && pna <= 400;
+    const bw = ok(bw0) && bw0 >= 300 ? bw0 : w;
+    const pmaD = NC.pmaDays(gaW, gaD, pna), pm = NC.wd(pmaD);
+    P = { valid, w, bw, kg: w / 1000, gaW, gaD, pna, day: pna + 1, pmaD, pmaW: pm.w, pmaTxt: `${pm.w}+${pm.d}`, preterm: gaW < 37, sex: gs('p-sex') || 'M', p: { pma: pm.w, pna, ga: gaW, g: w } };
+    let warn = '';
+    if (!valid) warn = 'Date incomplete sau în afara limitelor (greutate 300–7000 g, VG 22–44 săptămâni, 0–6 zile).';
+    put('p-warn', warn ? `<p class="pt-warn">${warn}</p>` : '');
+    const ch = valid && P.bw ? (w - P.bw) / P.bw * 100 : NaN;
+    const ca = pmaD >= 280 ? `<span><span class="k">Vârstă corectată</span><b>${fmtN((pmaD - 280) / 7, 1)}</b>săpt</span>` : '';
+    put('p-sum', valid ? `<span><span class="k">Greutate</span><b>${fmtN(w, 0)}</b>g</span><span><span class="k">VG</span><b>${gaW}+${gaD}</b>săpt</span><span><span class="k">PMA</span><b>${P.pmaTxt}</b>săpt</span><span><span class="k">Ziua de viață</span><b>${P.day}</b></span>${ok(ch) && pna > 0 ? `<span><span class="k">Față de naștere</span><b>${ch > 0 ? '+' : ''}${fmtN(ch, 1)}%</b></span>` : ''}<span><span class="k">La naștere</span><b>${NC.weightClass(P.bw).split(' ')[0]}</b></span>${ca}` : '<span>Completați datele pacientului</span>');
+    put('pchip', valid ? `${fmtN(w, 0)} g · ${P.pmaTxt}` : 'Pacient');
+  }
+
+  /* ---------- seringa desenată ---------- */
+  function syringe(drugMl, totalMl, cap, iso) {
+    const W = 340, H = 70, bx = 30, bw = 270, by = 16, bh = 30, sc = bw / cap;
+    const d = Math.max(0, Math.min(drugMl, cap)) * sc, t = Math.max(0, Math.min(totalMl, cap)) * sc;
+    const col = { op: 'var(--iso-op)', bz: 'var(--iso-bz)', va: 'var(--iso-va)', ac: 'var(--iso-ac)' }[iso] || 'var(--pri)';
+    let ticks = ''; const step = cap / 10;
+    for (let i = 0; i <= 10; i++) { const x = bx + i * step * sc; ticks += `<line class="tk" x1="${x}" x2="${x}" y1="${by + bh}" y2="${by + bh + (i % 5 ? 4 : 8)}"/>`; if (i % 5 === 0) ticks += `<text x="${x}" y="${H - 2}" text-anchor="middle">${fmtN(i * step, 0)}</text>`; }
+    return `<svg class="syr" viewBox="0 0 ${W} ${H}" role="img" aria-label="Seringă de ${cap} ml: ${fml(drugMl)} ml medicament și ${fml(totalMl - drugMl)} ml diluent">
+<rect x="${bx - 16}" y="${by + bh / 2 - 4}" width="16" height="8" rx="2" class="sb"/>
+<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="5" class="sb"/>
+<rect x="${bx + 1}" y="${by + 3}" width="${Math.max(0, d - 1)}" height="${bh - 6}" fill="${col}"/>
+<rect x="${bx + d}" y="${by + 3}" width="${Math.max(0, t - d)}" height="${bh - 6}" class="sd"/>
+<rect x="${bx + t}" y="${by + 2}" width="5" height="${bh - 4}" fill="var(--mut)"/>
+<line x1="${bx + t + 5}" x2="${W - 6}" y1="${by + bh / 2}" y2="${by + bh / 2}" stroke="var(--mut)" stroke-width="3"/>
+<rect x="${W - 8}" y="${by - 4}" width="5" height="${bh + 8}" rx="2" fill="var(--mut)"/>${ticks}</svg>`;
+  }
+
+  /* =========================================================
+     MODULE
+     ========================================================= */
+  const MODS = [];
+
+  /* ---------- Urgență ---------- */
+  MODS.push({
+    id: 'urgenta', t: 'Urgență',
+    html: () => `<div class="mh"><h2>Resuscitare neonatală</h2><span class="sub">Doze pentru greutatea curentă, conform ERC 2025</span></div>
+<div class="ugrid" id="u-grid"></div>
+<p class="note" style="margin-top:14px">Adrenalină 0,1 mg/ml (1:10.000): 1 ml adrenalină 1 mg/ml + 9 ml SF 0,9%. Bicarbonatul de sodiu nu mai figurează în ghidul ERC 2025.</p>`,
+    calc() {
+      if (!P.valid) return put('u-grid', needPt());
+      const kg = P.kg, e = NC.ett(P.gaW, kg);
+      const C = [
+        ['va', 'Adrenalină IV / IO', `${fml(0.2 * kg)} <small>ml</small>`, `20 mcg/kg = ${fmtN(20 * kg, 1)} mcg din soluția 0,1 mg/ml; repetați la 4 minute`],
+        ['va', 'Adrenalină intratraheal', `${fml(kg)} <small>ml</small>`, `100 mcg/kg = ${fmtN(100 * kg, 0)} mcg din 0,1 mg/ml; numai până la obținerea accesului vascular`],
+        ['vol', 'Volum', `${fml(10 * kg)} <small>ml</small>`, '10 ml/kg SF 0,9% sau sânge 0 Rh negativ'],
+        ['vol', 'Glucoză 10%', `${fml(2 * kg)} <small>ml</small>`, `2 ml/kg (${fmtN(200 * kg, 0)} mg) IV lent, apoi perfuzie`],
+        ['air', 'Sondă endotraheală', `${e.size} <small>mm</small> · ${fmtN(e.depth, 1)} <small>cm</small>`, `adâncime la buză după VG; regula greutate + 6 = ${fmtN(e.depthW, 1)} cm`],
+        ['air', 'Oxigen la start', P.gaW >= 32 ? '21 <small>%</small>' : '≥30 <small>%</small>', P.gaW >= 32 ? 'VG ≥32 săptămâni' : 'VG <32 săptămâni; ajustați după SpO₂ preductal'],
+        ['vol', 'Cateter venos ombilical', '2–4 <small>cm</small>', `în urgență, până la refluxul sângelui; poziție centrală ≈ ${fmtN(NC.uvc(kg), 1)} cm`],
+        ['air', 'Compresii toracice', '3:1', 'compresii:ventilații, cu O₂ 100% și reevaluare la 60 s']
+      ];
+      put('u-grid', C.map(([c, t, v, s]) => `<div class="ucard ${c}"><span class="t">${t}</span><span class="v">${v}</span><span class="note">${s}</span></div>`).join(''));
+    }
+  });
+
+  /* ---------- Proceduri ---------- */
+  MODS.push({
+    id: 'proceduri', t: 'Proceduri',
+    html: () => `<div class="mh"><h2>Proceduri</h2><span class="sub">Sondă, catetere ombilicale, transfuzii</span></div>
+<div class="calc"><div class="in"><h3>Sondă endotraheală și catetere ombilicale</h3>${F('pr-st', 'Lungimea bontului ombilical', 'cm', 0, { hint: 'se adaugă la lungimea cateterelor' })}
+<p class="note" style="margin-top:10px">Formulele estimează lungimea; poziția se confirmă radiologic sau ecografic: AOU înalt T6–T9, AOU jos L3–L4, VOU la joncțiunea vena cavă inferioară–atriu drept (T8–T9).</p></div><div class="out" id="pr-o1"></div></div>
+<div class="calc"><div class="in"><h3>Transfuzie de masă eritrocitară</h3><div class="grid">${F('pr-h1', 'Hct actual', '%', 25)}${F('pr-h2', 'Hct țintă', '%', 40)}${F('pr-bv', 'Volum sanguin', 'ml/kg', 90)}${F('pr-hm', 'Hct MER', '%', 60)}</div></div><div class="out" id="pr-o2"></div></div>
+<div class="calc"><div class="in"><h3>Alte produse de sânge și volum</h3><p class="note">Volume uzuale per kg; urmați protocolul transfuzional al spitalului.</p></div><div class="out" id="pr-o3"></div></div>
+<div class="calc"><div class="in"><h3>Exsanguinotransfuzie</h3><div class="grid">${F('pr-bv2', 'Volum sanguin', 'ml/kg', 85, { hint: 'la termen 80–85; prematur 90–100' })}${F('pr-ho', 'Hct observat (policitemie)', '%', 70)}${F('pr-hd', 'Hct dorit', '%', 55)}</div></div><div class="out" id="pr-o4"></div></div>`,
+    calc() {
+      if (!P.valid) { ['pr-o1', 'pr-o2', 'pr-o3', 'pr-o4'].forEach(i => put(i, needPt())); return; }
+      const kg = P.kg, e = NC.ett(P.gaW, kg), s = g('pr-st') || 0;
+      put('pr-o1', `<div class="row" style="gap:28px"><div><span class="note">Sondă ET</span><div class="big">${e.size}<small>mm</small></div></div><div><span class="note">La buză</span><div class="big">${fmtN(e.depth, 1)}<small>cm</small></div></div></div>
+<dl class="kv"><dt>Regula greutate + 6</dt><dd>${fmtN(e.depthW, 1)} cm</dd><dt>AOU înalt (3 × kg + 9)</dt><dd>${fmtN(NC.uac(kg) + s, 1)} cm</dd><dt>AOU jos (kg + 7)</dt><dd>${fmtN(NC.uacLow(kg) + s, 1)} cm</dd><dt>VOU (AOU/2 + 1)</dt><dd>${fmtN(NC.uvc(kg) + s, 1)} cm</dd><dt>VOU (1,5 × kg + 5,5)</dt><dd>${fmtN(NC.uvcAlt(kg) + s, 1)} cm</dd></dl><p class="note">Adâncimea sondei după VG (Kempley 2008); mărimea după VG și greutate.</p>`);
+      const h1 = g('pr-h1'), h2 = g('pr-h2'), bv = g('pr-bv'), hm = g('pr-hm');
+      if (h2 > h1 && bv > 0 && hm > 0) { const v = kg * bv * (h2 - h1) / hm; put('pr-o2', `<div class="big">${fml(v)}<small>ml (${fmtN(v / kg, 1)} ml/kg)</small></div>${v / kg > 20 ? msg('warn', 'Peste 20 ml/kg: de obicei se fracționează.') : ''}<p class="note">Standard: 15–20 ml/kg = ${fml(15 * kg)}–${fml(20 * kg)} ml, în 3–4 ore.</p>`); }
+      else put('pr-o2', `<p>Standard: <b>${fml(15 * kg)}–${fml(20 * kg)} ml</b> (15–20 ml/kg) în 3–4 ore.</p>`);
+      put('pr-o3', `<table><tbody><tr><td>Concentrat trombocitar (10–15 ml/kg)</td><td class="n">${fml(10 * kg)}–${fml(15 * kg)} ml</td></tr><tr><td>Plasmă proaspătă congelată (10–15 ml/kg)</td><td class="n">${fml(10 * kg)}–${fml(15 * kg)} ml</td></tr><tr><td>Crioprecipitat (5–10 ml/kg)</td><td class="n">${fml(5 * kg)}–${fml(10 * kg)} ml</td></tr><tr><td>Bolus SF 0,9% (10 ml/kg)</td><td class="n">${fml(10 * kg)} ml</td></tr></tbody></table>`);
+      const bv2 = g('pr-bv2'), ho = g('pr-ho'), hd = g('pr-hd');
+      let h = '';
+      if (bv2 > 0) { const al = P.w < 1500 ? 5 : P.w < 2500 ? 10 : P.w < 3500 ? 15 : 20; h += `<div><span class="note">Dublu volum (2 × ${fmtN(bv2, 0)} ml/kg)</span><div class="big">${fml(2 * bv2 * kg)}<small>ml</small></div><p class="note">Aliquote orientative de ${al} ml, în 3–5 minute fiecare.</p></div>`; }
+      if (bv2 > 0 && ho > hd && hd > 0) { const v = bv2 * kg * (ho - hd) / ho; h += `<div><span class="note">Exsanguinotransfuzie parțială (policitemie)</span><div class="big">${fml(v)}<small>ml înlocuiți cu SF 0,9%</small></div><p class="note">Volum = VS × kg × (Hct observat − Hct dorit) / Hct observat</p></div>`; }
+      put('pr-o4', h || msg('info', 'Completați volumul sanguin.'));
+    }
+  });
+
+  /* ---------- GIR ---------- */
+  MODS.push({
+    id: 'gir', t: 'GIR și glucoză',
+    html: () => `<div class="mh"><h2>GIR și glucoză</h2><span class="sub">Rata de utilizare a glucozei, concentrația necesară și prepararea</span></div>
+<div class="calc"><div class="in"><h3>GIR din perfuziile în curs</h3>
+<div class="grid g2">${[1, 2, 3].map(i => F(`g-c${i}`, `Linia ${i}: glucoză`, '%', i === 1 ? 10 : '') + F(`g-r${i}`, `Linia ${i}: ritm`, 'ml/h', i === 1 ? 4 : '')).join('')}</div>
+<p class="note" style="margin-top:10px">Lăsați goale liniile nefolosite. Includeți și glucoza din NP sau din diluțiile medicamentelor.</p></div>
+<div class="out" id="g-out1"></div></div>
+<div class="calc"><div class="in"><h3>Ce concentrație îmi trebuie?</h3>
+<div class="grid g2">${F('g-t', 'GIR țintă', 'mg/kg/min', 8)}${F('g-v', 'Volum pentru glucoză', 'ml/kg/zi', 100)}${F('g-vol', 'Volum de preparat', 'ml', 50)}</div>
+<div class="grp"><h4>Soluții disponibile</h4><div class="chips">${STOCK_CHIPS('g', [5, 10, 33])}</div></div></div>
+<div class="out" id="g-out2"></div></div>
+<div class="calc"><div class="in"><h3>Bolus pentru hipoglicemie</h3><p class="note">Glucoză 10%, 2 ml/kg (200 mg/kg) IV lent în 5–10 minute, apoi creșterea GIR și glicemie de control la 30–60 de minute.</p></div>
+<div class="out" id="g-out3"></div></div>`,
+    calc() {
+      if (!P.valid) { put('g-out1', needPt()); put('g-out2', ''); put('g-out3', ''); return; }
+      const kg = P.kg; let tot = 0, volH = 0; const rows = [];
+      for (const i of [1, 2, 3]) { const c = g(`g-c${i}`), r = g(`g-r${i}`); if (ok(c) && ok(r) && r > 0 && c >= 0) { const x = NC.gir(c, r, kg); tot += x; volH += r; rows.push([i, c, r, x]); } }
+      const R = NC.girRange(P.preterm, P.pna);
+      const st = !rows.length ? 'info' : tot > R.max ? 'bad' : tot < R.min ? 'warn' : (tot >= R.lo && tot <= R.hi) ? 'ok' : 'info';
+      const lab = { ok: 'în ținta recomandată', warn: 'sub minimul recomandat', bad: `peste maximul de ${R.max} mg/kg/min`, info: rows.length ? 'acceptabil, în afara țintei' : 'introduceți o perfuzie' }[st];
+      put('g-out1', `<div class="big">${fmtN(tot, 1)}<small>mg/kg/min</small></div><div>${chip(st, lab)}</div><p class="note">ESPGHAN 2018, ${R.txt}.</p>
+<dl class="kv"><dt>Glucoză</dt><dd>${fmtN(tot * 1.44, 1)} g/kg/zi</dd><dt>Volum perfuzat</dt><dd>${fmtN(volH * 24 / kg, 0)} ml/kg/zi (${fml(volH)} ml/h)</dd></dl>
+${rows.length > 1 ? `<table><thead><tr><th>Linie</th><th class="n">Glucoză</th><th class="n">Ritm</th><th class="n">GIR</th></tr></thead><tbody>${rows.map(([i, c, r, x]) => `<tr><td>${i}</td><td class="n">${fmtN(c, 1)}%</td><td class="n">${fml(r)} ml/h</td><td class="n">${fmtN(x, 2)}</td></tr>`).join('')}</tbody></table>` : ''}`);
+      const t = g('g-t'), v = g('g-v'), vol = g('g-vol');
+      if (ok(t) && ok(v) && v > 0 && ok(vol) && vol > 0) {
+        const pct = NC.pctForGir(t, v), rate = v * kg / 24, m = NC.mix(pct, stocksOf('g'), vol);
+        let rec = '';
+        if (m.err === 'over') rec = msg('bad', `Peste cea mai concentrată soluție bifată (${m.max}%). Creșteți volumul sau scădeți GIR-ul.`);
+        else if (m.err === 'under') rec = msg('warn', `Sub cea mai diluată soluție bifată (${m.min}%). Bifați apa distilată sau o soluție mai diluată.`);
+        else if (m.err) rec = msg('warn', 'Bifați cel puțin o soluție disponibilă.');
+        else rec = `<table><thead><tr><th>Pentru ${fml(vol)} ml</th><th class="n">Volum</th></tr></thead><tbody>${m.parts.map(x => `<tr><td>${glu(x.pct)}</td><td class="n">${fml(x.ml)} ml</td></tr>`).join('')}</tbody></table>`;
+        put('g-out2', `<div class="big">${fmtN(pct, 1)}%<small>glucoză</small></div><p>la ${fml(rate)} ml/h (${fmtN(v, 0)} ml/kg/zi) pentru GIR ${fmtN(t, 1)} mg/kg/min</p>${rec}${pct > 12.5 ? msg('warn', 'Peste 12,5%: necesită cale venoasă centrală.') : ''}`);
+      } else put('g-out2', msg('info', 'Completați GIR-ul țintă, volumul și volumul de preparat.'));
+      put('g-out3', `<div class="big">${fml(2 * kg)}<small>ml glucoză 10%</small></div><p class="note">= ${fmtN(200 * kg, 0)} mg glucoză</p>`);
+    }
+  });
+
+  /* ---------- Nutriție parenterală ---------- */
+  MODS.push({
+    id: 'np', t: 'Nutriție parenterală',
+    html: () => `<div class="mh"><h2>Nutriție parenterală</h2><span class="sub">Prescripție pe 24 de ore, cu verificare față de ESPGHAN 2018</span></div>
+<div class="calc"><div class="in">
+<div class="prep" style="margin-bottom:12px"><span id="n-rec" class="note"></span><div class="row"><button type="button" class="ghost sm" id="n-apply">Aplică necesarul recomandat</button></div></div>
+<div class="grp" style="margin-top:0"><h4>Lichide</h4><div class="grid">${F('n-fl', 'Lichide totale', 'ml/kg/zi', 140)}${F('n-ent', 'Aport enteral', 'ml/kg/zi', 0)}${F('n-oth', 'Alte perfuzii', 'ml/kg/zi', 0, { hint: 'medicamente, spălări' })}</div></div>
+<div class="grp"><h4>Macronutrienți</h4><div class="grid">${F('n-aa', 'Aminoacizi', 'g/kg/zi', 3.5)}${F('n-lip', 'Lipide', 'g/kg/zi', 3)}${F('n-gir', 'GIR', 'mg/kg/min', 8)}</div></div>
+<div class="grp"><h4>Electroliți și minerale</h4><div class="grid">${F('n-na', 'Na', 'mmol/kg', 3)}${F('n-k', 'K', 'mmol/kg', 2)}${F('n-ca', 'Ca', 'mmol/kg', 1.5)}${F('n-p', 'P', 'mmol/kg', 1.5)}${F('n-mg', 'Mg', 'mmol/kg', 0.2)}</div>
+${CHK('n-glyna', 'Scade din necesarul de Na sodiul adus de glicerofosfat', true)}</div>
+<div class="grp"><h4>Vitamine și oligoelemente</h4><div class="grid">${F('n-sol', 'Soluvit N Infant', 'ml/kg', 1)}${F('n-vl', 'Vitalipid N Infant', 'ml/kg', 4, { hint: 'în seringa cu lipide; max. 10 ml/zi' })}${F('n-ped', 'Peditrace', 'ml/kg', 0)}</div></div>
+<details class="grp"><summary class="sum">Soluții, energie și setări</summary><div class="grid g2" style="margin-top:10px">
+${F('n-aapct', 'Soluție de aminoacizi', '%', 10)}${F('n-aaosm', 'Osmolaritatea ei', 'mOsm/L', 885, { hint: 'Aminoven Infant 10%: 885; Primene 10%: 780' })}
+${F('n-lippct', 'Emulsie lipidică', '%', 20)}${F('n-lipk', 'Energia emulsiei', 'kcal/ml', 2)}
+${SEL('n-nac', 'Sursa de Na', [['1.711', 'NaCl 10% (1,71 mmol/ml)'], ['1', 'NaCl 5,85% (1 mmol/ml)'], ['3.42', 'NaCl 20% (3,42 mmol/ml)']], '1.711')}
+${SEL('n-kc', 'Sursa de K', [['1', 'KCl 7,45% (1 mmol/ml)'], ['1.34', 'KCl 10% (1,34 mmol/ml)'], ['2', 'KCl 14,9% (2 mmol/ml)']], '1')}
+${F('n-cac', 'Gluconat de Ca 10%', 'mmol Ca/ml', 0.225)}
+${SEL('n-mgc', 'Sursa de Mg', [['1.014', 'MgSO₄ 25% (1,01 mmol/ml)'], ['0.406', 'MgSO₄ 10% (0,41 mmol/ml)'], ['2.03', 'MgSO₄ 50% (2,03 mmol/ml)']], '1.014')}
+${F('n-pc', 'Glicerofosfat: P', 'mmol/ml', 1)}${F('n-pna', 'Glicerofosfat: Na', 'mmol/ml', 2)}
+${F('n-entk', 'Lapte: energie', 'kcal/100 ml', 67)}${F('n-entp', 'Lapte: proteine', 'g/100 ml', 1.2)}
+${F('n-gk', 'Energia glucozei', 'kcal/g', 4, { hint: 'glucoză anhidră (în SUA, dextroză monohidrat: 3,4)' })}
+${F('n-h', 'Durata pungii NP', 'ore', 24)}${F('n-lh', 'Durata lipidelor', 'ore', 24)}${F('n-of', 'Volum suplimentar de preparare', 'ml', 0, { hint: 'pentru amorsarea liniei' })}
+</div><div class="grp"><h4>Soluții de glucoză disponibile</h4><div class="chips">${STOCK_CHIPS('n', [10, 33])}</div></div></details>
+</div><div class="out" id="n-out"></div></div>
+<div class="calc"><div class="in"><h3>Verificare față de ESPGHAN 2018</h3><p class="note" id="n-grp"></p></div><div id="n-chk"></div></div>`,
+    calc(t) {
+      if (!P.valid) { put('n-out', needPt()); put('n-chk', ''); put('n-rec', ''); return; }
+      const REC = NC.npRec(P.gaW, P.bw, P.pna), MAN = VALS['n-man'] || {};
+      if (t && has(REC, t.id)) { MAN[t.id] = true; VALS['n-man'] = MAN; saveVals(); }
+      for (const id of Object.keys(REC)) if (id.startsWith('n-') && !MAN[id]) { const e = $('#' + id); if (e && e !== document.activeElement) { e.value = String(REC[id]); VALS[id] = e.value; } }
+      const nMan = Object.keys(MAN).filter(k => MAN[k]).length;
+      put('n-rec', `Necesar recomandat pentru ${NC.GROUP_TXT[REC.grp]}, ziua ${REC.day} de viață: lichide ${REC['n-fl']} ml/kg/zi, AA ${fmtN(REC['n-aa'], 1)}, lipide ${fmtN(REC['n-lip'], 1)} g/kg/zi, GIR ${REC['n-gir']}, Na ${fmtN(REC['n-na'], 1)}, K ${REC['n-k']}, Ca ${fmtN(REC['n-ca'], 2)}, P ${fmtN(REC['n-p'], 2)}, Mg ${fmtN(REC['n-mg'], 2)} mmol/kg/zi. Se completează automat${nMan ? `; ${nMan} ${nMan === 1 ? 'câmp modificat manual rămâne' : 'câmpuri modificate manual rămân'} neschimbate` : ''}.`);
+      const kg = P.kg;
+      const i = { kg, fluids: g('n-fl'), enteral: g('n-ent') || 0, other: g('n-oth') || 0, aa: g('n-aa') || 0, lip: g('n-lip') || 0, gir: g('n-gir') || 0, na: g('n-na') || 0, k: g('n-k') || 0, ca: g('n-ca') || 0, p: g('n-p') || 0, mg: g('n-mg') || 0, soluvit: g('n-sol') || 0, vitalipid: g('n-vl') || 0, peditrace: g('n-ped') || 0, glyNa: gc('n-glyna'), aaPct: g('n-aapct'), aaOsm: g('n-aaosm') || 0, lipPct: g('n-lippct'), lipKcalMl: g('n-lipk') || 0, naConc: g('n-nac'), kConc: g('n-kc'), caConc: g('n-cac'), mgConc: g('n-mgc'), pConc: g('n-pc'), pNa: g('n-pna') || 0, entKcal: g('n-entk') || 0, entProt: g('n-entp') || 0, gluKcal: g('n-gk') || 4, hours: g('n-h') || 24, lipHours: g('n-lh') || 24, overfill: g('n-of') || 0, stocks: stocksOf('n') };
+      if (!ok(i.fluids) || !(i.aaPct > 0) || !(i.lipPct > 0) || !(i.naConc > 0) || !(i.kConc > 0) || !(i.caConc > 0) || !(i.mgConc > 0) || !(i.pConc > 0)) { put('n-out', msg('warn', 'Completați volumul de lichide și concentrațiile soluțiilor.')); return; }
+      const r = NC.np(i), pf = x => fml(x * r.prep);
+      const ofTxt = i.overfill > 0;
+      let h = r.err.map(e => msg('bad', e)).join('') + r.warn.map(e => msg('warn', e)).join('');
+      if (!r.err.length || r.Vaq > 0) {
+        const rows = [];
+        if (r.recipe && r.recipe.parts) r.recipe.parts.forEach(x => rows.push([glu(x.pct), x.ml]));
+        rows.push([`Aminoacizi ${fmtN(i.aaPct, 1)}%`, r.Vaa]);
+        if (r.VNa > 0) rows.push([$('#n-nac').selectedOptions[0].text.split(' (')[0], r.VNa]);
+        if (r.VK > 0) rows.push([$('#n-kc').selectedOptions[0].text.split(' (')[0], r.VK]);
+        if (r.VCa > 0) rows.push(['Gluconat de calciu 10%', r.VCa]);
+        if (r.VP > 0) rows.push(['Glicerofosfat de sodiu', r.VP]);
+        if (r.VMg > 0) rows.push([$('#n-mgc').selectedOptions[0].text.split(' (')[0], r.VMg]);
+        if (r.Vsol > 0) rows.push(['Soluvit N Infant', r.Vsol]);
+        if (r.Vped > 0) rows.push(['Peditrace', r.Vped]);
+        const tbl = (rs, tot) => `<table class="stack"><thead><tr><th>Component</th><th class="n">ml/24 h</th>${ofTxt ? '<th class="n">de preparat</th>' : ''}</tr></thead><tbody>${rs.map(([n, v]) => `<tr><td>${n}</td><td class="n">${fml(v)}</td>${ofTxt ? `<td class="n">${pf(v)}</td>` : ''}</tr>`).join('')}<tr class="tot"><td>Total</td><td class="n">${fml(tot)}</td>${ofTxt ? `<td class="n">${pf(tot)}</td>` : ''}</tr></tbody></table>`;
+        h += `<div><span class="note">Punga NP: glucoză, aminoacizi, electroliți</span><div class="big">${fml(r.Vaq)}<small>ml/zi · ${fml(r.aqRate)} ml/h</small></div></div>`;
+        if (!r.err.length) h += `<p>Glucoză necesară în volumul rămas: <b>${fmtN(r.pctNeeded, 1)}%</b> (${fmtN(r.gluG, 1)} g/zi)</p>` + tbl(rows, r.Vaq);
+        if (r.VlipLine > 0) {
+          const lr = [[`Emulsie lipidică ${fmtN(i.lipPct, 0)}%`, r.Vlip]]; if (r.Vvl > 0) lr.push(['Vitalipid N Infant', r.Vvl]);
+          h += `<div><span class="note">Seringa de lipide (separat, protejată de lumină)</span><div class="big">${fml(r.VlipLine)}<small>ml/zi · ${fml(r.lipRate)} ml/h</small></div></div>` + tbl(lr, r.VlipLine);
+        }
+        const central = r.finalPct > 12.5 || r.osm > 900;
+        h += `<dl class="kv"><dt>Glucoză finală în pungă</dt><dd>${fmtN(r.finalPct, 1)}%</dd><dt>Osmolaritate estimată</dt><dd>${fmtN(r.osm, 0)} mOsm/L</dd><dt>Raport molar Ca:P</dt><dd>${fmtN(r.caP, 2)}</dd></dl>`;
+        h += central ? msg('warn', 'Glucoză >12,5% sau osmolaritate >900 mOsm/L: administrați numai pe cale venoasă centrală.') : msg('ok', 'Compatibilă cu o cale periferică (glucoză ≤12,5%, osmolaritate ≤900 mOsm/L).');
+        h += `<table><thead><tr><th>Energie</th><th class="n">kcal/kg/zi</th></tr></thead><tbody>
+<tr><td>Glucoză</td><td class="n">${fmtN(r.kGlu, 1)}</td></tr><tr><td>Aminoacizi</td><td class="n">${fmtN(r.kAA, 1)}</td></tr><tr><td>Lipide</td><td class="n">${fmtN(r.kLip, 1)}</td></tr><tr><td>Total parenteral</td><td class="n">${fmtN(r.kPN, 1)}</td></tr><tr><td>Enteral</td><td class="n">${fmtN(r.kEnt, 1)}</td></tr><tr class="tot"><td>Total</td><td class="n">${fmtN(r.kTot, 1)}</td></tr></tbody></table>
+<dl class="kv"><dt>Proteine totale</dt><dd>${fmtN(r.prot, 2)} g/kg/zi</dd><dt>kcal neproteice / g aminoacizi</dt><dd>${fmtN(r.npePerG, 1)}</dd></dl>`;
+      }
+      put('n-out', h);
+      // verificare ESPGHAN
+      const grp = NC.fluidGroup(P.gaW, P.bw), FR = NC.fluidRange(grp, P.day), GR = NC.girRange(P.preterm, P.pna), AR = NC.aaRange(P.preterm, P.pna), MR = NC.mineralRec(P.preterm, P.pna), ER = NC.electroRec(grp, P.day);
+      put('n-grp', `Grupa: ${NC.GROUP_TXT[grp]}, ziua ${P.day} de viață (${FR.phase}). Valorile sunt orientative; individualizați după bilanț, greutate și ionogramă.`);
+      const inR = (x, lo, hi) => x >= lo && x <= hi;
+      const rowsC = [
+        ['Lichide totale', `${fmtN(i.fluids, 0)} ml/kg/zi`, `${FR.lo}–${FR.hi}`, inR(i.fluids, FR.lo, FR.hi) ? 'ok' : 'warn'],
+        ['GIR', `${fmtN(i.gir, 1)} mg/kg/min`, `${GR.lo}–${GR.hi} (max. ${GR.max})`, i.gir > GR.max ? 'bad' : i.gir < GR.min ? 'warn' : inR(i.gir, GR.lo, GR.hi) ? 'ok' : 'info'],
+        ['Aminoacizi', `${fmtN(i.aa, 1)} g/kg/zi`, AR.txt.split(': ')[1], i.aa < AR.lo ? 'warn' : i.aa > AR.hi ? 'warn' : 'ok'],
+        ['Lipide', `${fmtN(i.lip, 1)} g/kg/zi`, 'max. 4 g/kg/zi', i.lip > 4 ? 'bad' : 'ok'],
+        ['Na', `${fmtN(i.na, 1)} mmol/kg/zi`, ER.na, 'info'],
+        ['K', `${fmtN(i.k, 1)} mmol/kg/zi`, ER.k + (P.day <= 3 ? '; după instalarea diurezei' : ''), 'info'],
+        ['Ca', `${fmtN(i.ca, 2)} mmol/kg/zi`, `${fmtN(MR.ca[0], 1)}–${fmtN(MR.ca[1], 1)}`, inR(i.ca, MR.ca[0], MR.ca[1]) ? 'ok' : 'warn'],
+        ['P', `${fmtN(i.p, 2)} mmol/kg/zi`, `${fmtN(MR.p[0], 1)}–${fmtN(MR.p[1], 1)}`, inR(i.p, MR.p[0], MR.p[1]) ? 'ok' : 'warn'],
+        ['Mg', `${fmtN(i.mg, 2)} mmol/kg/zi`, `${fmtN(MR.mg[0], 1)}–${fmtN(MR.mg[1], 1)}`, inR(i.mg, MR.mg[0], MR.mg[1]) ? 'ok' : 'warn']
+      ];
+      if (P.preterm) rowsC.push(['Energie totală', `${fmtN(r.kTot, 0)} kcal/kg/zi`, P.pna < 1 ? 'ziua 1: min. 45–55' : 'faza de creștere: 90–120', P.pna < 1 ? (r.kTot >= 45 ? 'ok' : 'warn') : inR(r.kTot, 90, 120) ? 'ok' : 'info']);
+      const L = { ok: 'în interval', warn: 'în afara intervalului', bad: 'peste limită', info: 'de verificat' };
+      put('n-chk', `<table class="stack"><thead><tr><th>Parametru</th><th>Prescris</th><th>ESPGHAN 2018</th><th>Stare</th></tr></thead><tbody>${rowsC.map(([a, b, c, s]) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td><td>${chip(s, L[s])}</td></tr>`).join('')}</tbody></table><p class="note" style="margin-top:8px">Minerale: ${MR.txt}. Raport molar Ca:P recomandat la prematuri ≈ 0,8–1,0 în primele zile.</p>`);
+    }
+  });
+
+  /* ---------- Medicamente ---------- */
+  let curDrug = LS.get('drug', 'genta'); if (!DRUGS.some(d => d.id === curDrug)) curDrug = 'genta';
+  const regSel = LS.get('reg', {});
+  let OV = LS.get('drugov', {});
+  const drugById = id => { const b = DRUGS.find(d => d.id === id) || DRUGS[0]; const o = OV[b.id] || {}; return { ...b, st: o.st ?? b.st, fin: has(o, 'fin') ? o.fin : b.fin, od: o.d || {} }; };
+  const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  function drugList() {
+    const q = norm(gs('d-q') || '');
+    put('d-items', DRUG_GROUPS.map(([c, t]) => { const L = DRUGS.filter(d => d.c === c && (!q || norm(d.n).includes(q))); return L.length ? `<h4>${t}</h4>` + L.map(d => `<button type="button" class="dbtn" data-drug="${d.id}" data-iso="${d.iso || ''}" aria-pressed="${d.id === curDrug}">${d.n}${OV[d.id] ? ' <small class="note">· al secției</small>' : ''}</button>`).join('') : ''; }).join('') || '<p class="note">Niciun rezultat.</p>');
+  }
+  function drugDefaults(D, ri) {
+    const reg = D.regs[ri], rd = NC.drugDose(reg, P.p);
+    const fixed = rd.fixed !== undefined;
+    const dose = has(D.od, ri) && !(reg.rule && NC.RULES[reg.rule](P.p).d !== undefined) ? D.od[ri] : (fixed ? rd.fixed : rd.d);
+    return { reg, rd, fixed, dose };
+  }
+  function drugCard() {
+    const D = drugById(curDrug); let ri = +(regSel[D.id] || 0); if (!D.regs[ri]) ri = 0;
+    const grp = (DRUG_GROUPS.find(x => x[0] === D.c) || ['', ''])[1];
+    if (!P.valid) { put('d-card', needPt()); return; }
+    const { reg, fixed, dose } = drugDefaults(D, ri), u = D.u || 'mg';
+    put('d-card', `<div class="lab" data-iso="${D.iso || ''}"><div>
+<div class="row" style="justify-content:space-between"><h3 style="font-size:22px">${D.n}</h3><span class="chip info">${grp}</span></div>
+${D.regs.length > 1 ? `<div class="seg" role="radiogroup" aria-label="Indicație">${D.regs.map((r, i) => `<label><input type="radio" name="d-reg" value="${i}" data-nokeep${i === ri ? ' checked' : ''}><span>${r.n}</span></label>`).join('')}</div>` : `<p class="note">${reg.n}</p>`}
+<div id="d-res"></div>
+<div class="grid" data-nokeep>
+<label class="f"><span class="l">Doză</span><span class="ib"><input id="d-dose" inputmode="decimal" value="${esc(ok(dose) ? dose : '')}"><span class="u">${fixed ? u : u + '/kg'}</span></span>${reg.r ? `<span class="h">uzual ${fmtN(reg.r[0], 3)}–${fmtN(reg.r[1], 3)} ${u}/kg</span>` : ''}</label>
+<label class="f"><span class="l">Soluție stoc</span><span class="ib"><input id="d-st" inputmode="decimal" value="${esc(D.st)}"><span class="u">${u}/ml</span></span></label>
+<label class="f"><span class="l">Concentrație finală</span><span class="ib"><input id="d-fin" inputmode="decimal" value="${esc(D.fin ?? '')}" placeholder="nediluat"><span class="u">${u}/ml</span></span></label>
+</div>
+<div id="d-prep" class="prep"></div>
+<p class="note">Administrare: ${D.adm}${D.dl ? ` · diluent: ${D.dl}` : ''}</p>
+${D.note ? `<p class="note">${D.note}</p>` : ''}
+<p class="note">Stoc: ${D.stl} · Sursa: ${D.src}</p>
+<div class="row"><button type="button" class="ghost sm" id="d-save">Salvează ca valori ale secției</button>${OV[D.id] ? '<button type="button" class="ghost sm" id="d-reset">Revino la valorile aplicației</button>' : ''}<span class="note" id="d-saved"></span></div>
+</div></div>`);
+    drugCalc();
+  }
+  function drugCalc() {
+    const D = drugById(curDrug); let ri = +(regSel[D.id] || 0); if (!D.regs[ri]) ri = 0;
+    const { reg, rd, fixed } = drugDefaults(D, ri), u = D.u || 'mg', kg = P.kg;
+    const dose = g('d-dose'), st = g('d-st'), fin = g('d-fin');
+    if (!ok(dose) || !(st > 0)) { put('d-res', msg('warn', 'Completați doza și concentrația soluției stoc.')); put('d-prep', ''); return; }
+    const total = fixed ? dose : dose * kg;
+    const dp = x => fmtN(x, x < 0.1 ? 4 : x < 1 ? 3 : x < 10 ? 2 : 1);
+    const every = rd.h ? `la fiecare ${rd.h} h` : '';
+    const daily = rd.h && !fixed ? dose * 24 / rd.h : NaN;
+    let h = `<div class="big">${dp(total)}<small>${u}${every ? ' · ' + every : ''}</small></div>
+<p>${fixed ? 'doză fixă' : `${dp(dose)} ${u}/kg × ${fmtN(kg, 3)} kg`}${reg.ht ? ` · ${reg.ht}` : ''}${ok(daily) ? ` · ${dp(daily)} ${u}/kg/zi` : ''}</p>`;
+    if (rd.why) h += `<p class="note">PMA ${P.pmaTxt} săpt, PNA ${P.pna} z, VG ${P.gaW} săpt → ${rd.why}</p>`;
+    if (reg.r && !fixed && (dose < reg.r[0] - 1e-9 || dose > reg.r[1] + 1e-9)) h += msg('warn', `Doza este în afara intervalului uzual (${fmtN(reg.r[0], 3)}–${fmtN(reg.r[1], 3)} ${u}/kg).`);
+    if (rd.max && ok(daily) && daily > rd.max) h += msg('bad', `Doza zilnică depășește maximul de ${fmtN(rd.max, 1)} ${u}/kg/zi pentru această PMA.`);
+    put('d-res', h);
+    const vs = total / st;
+    let p = '';
+    if (ok(fin) && fin > 0 && fin < st) {
+      const ratio = st / fin, va = total / fin;
+      let S = [0.1, 0.2, 0.5, 1, 2, 3, 5, 10, 20].find(c => c >= vs - 1e-9 && c * ratio <= 50);
+      if (S === undefined) S = Math.ceil(vs * 100) / 100;
+      const T = S * ratio;
+      p = `<span class="note">Diluție</span><span>${fml(S)} ml soluție stoc + ${fml(T - S)} ml ${D.dl ? D.dl.split(' (')[0] : 'diluent'} = ${fml(T)} ml (${fmtN(fin, 3)} ${u}/ml)</span>
+<span class="note">Administrați</span><div class="big">${fml(va)}<small>ml din soluția diluată</small></div><span class="note">echivalent cu ${fml(vs)} ml soluție stoc nediluată</span>`;
+    } else {
+      p = `<span class="note">Administrați nediluat</span><div class="big">${fml(vs)}<small>ml (${fmtN(st, 3)} ${u}/ml)</small></div>`;
+      if (ok(fin) && fin >= st) p += msg('warn', 'Concentrația finală trebuie să fie mai mică decât cea a soluției stoc.');
+      if (vs < 0.1) p += msg('warn', 'Volum sub 0,1 ml: diluați pentru o măsurare precisă.');
+    }
+    put('d-prep', p);
+  }
+  MODS.push({
+    id: 'medicamente', t: 'Medicamente',
+    html: () => `<div class="mh"><h2>Doze și diluții</h2><span class="sub">Intervalele se ajustează automat după PMA, vârsta postnatală și VG</span></div>
+<div class="dl"><div class="dl-list"><label class="f" data-nokeep><span class="l">Caută</span><input id="d-q" data-nokeep placeholder="ex. vanco" autocomplete="off"></label><div id="d-items" style="display:contents"></div></div><div id="d-card"></div></div>`,
+    calc(t) {
+      if (!t) { drugList(); drugCard(); return; }
+      if (t.id === 'd-q') return drugList();
+      if (t.name === 'd-reg') { regSel[curDrug] = t.value; LS.set('reg', regSel); return drugCard(); }
+      if (['d-dose', 'd-st', 'd-fin'].includes(t.id)) return drugCalc();
+    }
+  });
+
+  /* ---------- Perfuzii continue ---------- */
+  const infById = id => INF.find(x => x.id === id) || INF[0];
+  const amt = (a, b) => b === 'U' ? `${fmtN(a, 2)} U` : b === 'mg' ? `${fmtN(a, 2)} mg` : a >= 1000 ? `${fmtN(a / 1000, 3)} mg` : `${fmtN(a, 1)} mcg`;
+  const conc = (c, b) => b === 'U' ? `${fmtN(c, 3)} U/ml` : b === 'mg' ? `${fmtN(c, 3)} mg/ml` : c >= 1000 ? `${fmtN(c / 1000, 3)} mg/ml` : `${fmtN(c, 2)} mcg/ml`;
+  MODS.push({
+    id: 'perfuzii', t: 'Perfuzii continue',
+    html: () => `<div class="mh"><h2>Perfuzii continue</h2><span class="sub">Prepararea seringii, ritm și echivalențe</span></div>
+<div class="calc"><div class="in"><h3>Preparare</h3><div class="grid g2">
+${SEL('i-drug', 'Medicament', INF.map(x => [x.id, x.n]), 'dopa')}
+<label class="f"><span class="l">Doză</span><span class="ib"><input id="i-dose" inputmode="decimal" value="${esc(V('i-dose', 5))}"><span class="u" id="i-du"></span></span><span class="h" id="i-dr"></span></label>
+<label class="f"><span class="l">Concentrația fiolei</span><span class="ib"><input id="i-st" inputmode="decimal" value="${esc(V('i-st', 40))}"><span class="u" id="i-su"></span></span><span class="h" id="i-sl"></span></label>
+${SEL('i-vol', 'Volumul seringii', [['10', '10 ml'], ['20', '20 ml'], ['50', '50 ml']], '50')}
+${F('i-rate', 'Ritm dorit la această doză', 'ml/h', 0.5)}
+</div></div><div class="out" id="i-out"></div></div>
+<div class="calc"><div class="in"><h3>Verifică o seringă existentă</h3><div class="grid g2">
+<label class="f"><span class="l">Cantitate de medicament în seringă</span><span class="ib"><input id="i-amt" inputmode="decimal" value="${esc(V('i-amt', 30))}"><span class="u" id="i-au">mg</span></span></label>
+${F('i-v2', 'Volum total în seringă', 'ml', 50)}${F('i-r2', 'Ritm actual', 'ml/h', 0.5)}
+</div></div><div class="out" id="i-out2"></div></div>`,
+    calc(t) {
+      if (t && t.id === 'i-drug') { const X = infById(t.value); $('#i-dose').value = X.def; $('#i-st').value = X.st; VALS['i-dose'] = String(X.def); VALS['i-st'] = String(X.st); saveVals(); }
+      const X = infById(gs('i-drug'));
+      put('i-du', X.u); put('i-su', X.su); put('i-sl', esc(X.stl)); put('i-dr', X.r ? `uzual ${fmtN(X.r[0], 3)}–${fmtN(X.r[1], 3)}` : ''); put('i-au', X.b === 'U' ? 'U' : 'mg');
+      if (!P.valid) { put('i-out', needPt()); put('i-out2', ''); return; }
+      const dose = g('i-dose'), st = g('i-st'), vol = g('i-vol'), rate = g('i-rate'), kg = P.kg;
+      if (!(dose > 0) || !(st > 0) || !(rate > 0)) { put('i-out', msg('warn', 'Completați doza, concentrația fiolei și ritmul.')); }
+      else {
+        const sb = NC.toBase(st, X.su, X.b), r = NC.infusion({ dose, unit: X.u, kg, vol, rate, stockBase: sb });
+        let h = '';
+        if (r.stockMl > vol) h += msg('bad', 'Nici fiola nediluată nu ajunge la această concentrație: creșteți ritmul sau folosiți o fiolă mai concentrată.');
+        else {
+          h += `<div><span class="note">Trageți în seringa de ${vol} ml</span><div class="big">${fml(r.stockMl)}<small>ml ${X.n.split(' (')[0]}</small></div><p>+ ${fml(r.dil)} ml ${X.dl || 'diluent'}</p></div>${syringe(r.stockMl, vol, vol, X.iso)}`;
+          if (r.stockMl < 0.1) h += msg('warn', `Sub 0,1 ml din fiolă: prediluați 1 ml fiolă + 9 ml SF (${conc(sb / 10, X.b)}) și trageți ${fml(r.stockMl * 10)} ml din prediluție, completând până la ${vol} ml.`);
+        }
+        h += `<dl class="kv"><dt>Cantitate în seringă</dt><dd>${amt(r.amount, X.b)}</dd><dt>Concentrație</dt><dd>${conc(r.conc, X.b)}</dd><dt>1 ml/h</dt><dd>${fmtN(r.oneMlH, 4)} ${X.u}</dd><dt>Volum zilnic</dt><dd>${fml(r.mlDay)} ml (${fmtN(r.mlKgDay, 1)} ml/kg/zi)</dd></dl>`;
+        const steps = X.steps || [dose / 2, dose, dose * 2];
+        h += `<table><thead><tr><th>Doză (${X.u})</th><th class="n">Ritm</th></tr></thead><tbody>${steps.map(s => `<tr${Math.abs(s - dose) < 1e-9 ? ' class="tot"' : ''}><td>${fmtN(s, 3)}</td><td class="n">${fml(s / r.oneMlH)} ml/h</td></tr>`).join('')}</tbody></table>`;
+        if (rate < 0.1) h += msg('warn', 'Ritm sub 0,1 ml/h: precizia pompei scade.');
+        if (X.r && (dose < X.r[0] || dose > X.r[1])) h += msg('warn', `Doza este în afara intervalului uzual (${fmtN(X.r[0], 3)}–${fmtN(X.r[1], 3)} ${X.u}).`);
+        if (X.note) h += `<p class="note">${X.note}</p>`;
+        put('i-out', h);
+      }
+      const a = g('i-amt'), v2 = g('i-v2'), r2 = g('i-r2');
+      if (a > 0 && v2 > 0 && r2 >= 0) {
+        const ab = X.b === 'mcg' ? a * 1000 : a, c = ab / v2, d = NC.doseFromRate(r2, c, kg, X.u);
+        put('i-out2', `<div class="big">${fmtN(d, 3)}<small>${X.u}</small></div><p>${conc(c, X.b)} la ${fml(r2)} ml/h</p>${X.r && (d < X.r[0] || d > X.r[1]) ? msg('warn', 'În afara intervalului uzual.') : ''}`);
+      } else put('i-out2', msg('info', 'Completați cantitatea, volumul și ritmul.'));
+    }
+  });
+
+  /* ---------- Acido-bazic ---------- */
+  const KPA = 7.50062;
+  MODS.push({
+    id: 'acidobazic', t: 'Acido-bazic',
+    html: () => `<div class="mh"><h2>Echilibrul acido-bazic</h2><span class="sub">Tulburarea primară, compensarea, gaura anionică</span></div>
+<div class="calc"><div class="in"><div class="grid">
+${SEL('a-smp', 'Tip de probă', [['art', 'Arterială'], ['cap', 'Capilară'], ['ven', 'Venoasă'], ['cord', 'Cordon ombilical']], 'art')}
+${SEL('a-u', 'Unitate pCO₂', [['mmHg', 'mmHg'], ['kPa', 'kPa']], 'mmHg')}
+${F('a-ph', 'pH', '', 7.25)}
+<label class="f"><span class="l">pCO₂</span><span class="ib"><input id="a-pco2" inputmode="decimal" value="${esc(V('a-pco2', 58))}"><span class="u" id="a-pu">mmHg</span></span></label>
+${F('a-hco3', 'HCO₃⁻', 'mmol/L', '', { hint: 'gol = calculat' })}${F('a-be', 'BE', 'mmol/L', '')}
+${F('a-na', 'Na⁺', 'mmol/L', '')}${F('a-cl', 'Cl⁻', 'mmol/L', '')}${F('a-alb', 'Albumină', 'g/dl', '')}${F('a-lac', 'Lactat', 'mmol/L', '')}
+</div><p class="note" style="margin-top:10px">Referințe: pH 7,35–7,45; pCO₂ 35–45 mmHg; HCO₃ 20–26 mmol/L (la nou-născut, mai ales prematur, HCO₃ normal poate fi mai mic). La prematurii ventilați se acceptă adesea hipercapnie permisivă.</p></div>
+<div class="out" id="a-out"></div></div>`,
+    calc() {
+      const u = gs('a-u'); put('a-pu', u);
+      const pH = g('a-ph'); let pco2 = g('a-pco2');
+      if (!ok(pH) || !ok(pco2) || pH < 6.5 || pH > 8 || pco2 <= 0) return put('a-out', msg('info', 'Introduceți cel puțin pH-ul și pCO₂.'));
+      if (u === 'kPa') pco2 *= KPA;
+      const r = NC.acidBase({ pH, pco2, hco3: g('a-hco3'), be: g('a-be'), na: g('a-na'), cl: g('a-cl'), alb: g('a-alb'), lac: g('a-lac'), sample: gs('a-smp') });
+      let h = `<div class="big" style="font-size:26px;line-height:1.2">${r.verdict}</div><div>${chip(r.sev === 'ok' ? 'ok' : r.sev, r.sev === 'ok' ? 'fără acidemie sau alcalemie' : r.sev === 'bad' ? 'sever' : 'anormal')}</div>
+<dl class="kv"><dt>HCO₃⁻</dt><dd>${fmtN(r.h, 1)} mmol/L (${r.hSrc})</dd>${u === 'kPa' ? `<dt>pCO₂</dt><dd>${fmtN(pco2, 0)} mmHg</dd>` : ''}</dl>
+<ol class="lst">${r.steps.map(s => `<li>${s}</li>`).join('')}</ol>${r.extra.map(e => msg(e.s, e.t)).join('')}`;
+      const be = g('a-be');
+      if (P.valid && ok(be) && be < -4) { const d = 0.3 * P.kg * Math.abs(be); h += `<p class="note">Deficit de baze estimat: 0,3 × ${fmtN(P.kg, 3)} kg × ${fmtN(Math.abs(be), 1)} = ${fmtN(d, 1)} mmol. Dacă se decide corecția: jumătate = ${fmtN(d / 2, 1)} mmol = ${fml(d)} ml bicarbonat 4,2%, PEV lent, numai cu ventilație adecvată.</p>`; }
+      put('a-out', h);
+    }
+  });
+
+  /* ---------- Respirator ---------- */
+  MODS.push({
+    id: 'respirator', t: 'Respirator',
+    html: () => `<div class="mh"><h2>Respirator</h2><span class="sub">Oxigenare, ventilație și ajustări</span></div>
+<div class="calc"><div class="in"><h3>Indice de oxigenare (OI) și OSI</h3><div class="grid">
+${F('r-map', 'Presiune medie (MAP)', 'cmH₂O', 12)}${F('r-fio2', 'FiO₂', '%', 60)}${SEL('r-u', 'Unitate gaze', [['mmHg', 'mmHg'], ['kPa', 'kPa']], 'mmHg')}
+<label class="f"><span class="l">PaO₂ (postductal)</span><span class="ib"><input id="r-pao2" inputmode="decimal" value="${esc(V('r-pao2', 45))}"><span class="u r-u">mmHg</span></span></label>
+${F('r-spo2', 'SpO₂', '%', 90)}
+</div></div><div class="out" id="r-o1"></div></div>
+<div class="calc"><div class="in"><h3>Gradientul alveolo-arterial</h3><div class="grid">
+<label class="f"><span class="l">PaCO₂</span><span class="ib"><input id="r-paco2" inputmode="decimal" value="${esc(V('r-paco2', 45))}"><span class="u r-u">mmHg</span></span></label>
+${F('r-patm', 'Presiune atmosferică', 'mmHg', 760)}</div><p class="note" style="margin-top:8px">Folosește FiO₂ și PaO₂ de mai sus.</p></div><div class="out" id="r-o2"></div></div>
+<div class="calc"><div class="in"><h3>Ventilație convențională</h3><div class="grid">
+${F('r-pip', 'PIP', 'cmH₂O', 20)}${F('r-peep', 'PEEP', 'cmH₂O', 5)}${F('r-ti', 'Ti', 's', 0.35)}${F('r-rr', 'Frecvență', '/min', 40)}${F('r-vt', 'Vt expirat', 'ml', '')}
+</div></div><div class="out" id="r-o3"></div></div>
+<div class="calc"><div class="in"><h3>Ajustarea frecvenței pentru pCO₂ țintă</h3><div class="grid">
+${F('r-c1', 'pCO₂ actual', '', 60)}${F('r-c2', 'pCO₂ țintă', '', 50)}</div><p class="note" style="margin-top:8px">Presupune volum curent și spațiu mort constante. Folosește frecvența de mai sus.</p></div><div class="out" id="r-o4"></div></div>`,
+    calc() {
+      const u = gs('r-u'); $$('.r-u').forEach(e => e.textContent = u);
+      const k = u === 'kPa' ? KPA : 1;
+      const map = g('r-map'), fio2 = g('r-fio2'), pao2 = g('r-pao2') * k, spo2 = g('r-spo2');
+      let h = '';
+      if (map > 0 && fio2 >= 21 && fio2 <= 100) {
+        const o = pao2 > 0 ? NC.oi(map, fio2, pao2) : NaN, s = spo2 > 0 ? NC.osi(map, fio2, spo2) : NaN;
+        const band = !ok(o) ? null : o < 15 ? ['ok', 'ușor–moderat'] : o < 25 ? ['warn', 'moderat–sever'] : o < 40 ? ['bad', 'sever'] : ['bad', 'foarte sever'];
+        h += `<div class="row" style="gap:28px"><div><span class="note">OI</span><div class="big">${fmtN(o, 1)}</div></div><div><span class="note">OSI</span><div class="big">${fmtN(s, 1)}</div></div></div>${band ? chip(band[0], 'OI ' + band[1]) : ''}
+<dl class="kv"><dt>PaO₂/FiO₂</dt><dd>${fmtN(pao2 / (fio2 / 100), 0)} mmHg</dd><dt>SpO₂/FiO₂</dt><dd>${fmtN(spo2 / (fio2 / 100), 0)}</dd></dl>
+<p class="note">Praguri orientative: OI ≥15–20 sugerează hipoxemie severă și HTPP de luat în calcul pentru iNO (de regulă la OI ≥20–25); OI ≥40 persistent este un criteriu clasic de ECMO. Dacă iNO sau ECMO nu sunt disponibile în unitate, discutați transferul din timp. OSI ≈ OI/2 când PaO₂ nu este disponibil (SpO₂ ≤ 97%).</p>`;
+      } else h = msg('info', 'Completați MAP, FiO₂ (21–100%) și PaO₂ sau SpO₂.');
+      put('r-o1', h);
+      const pac = g('r-paco2') * k, patm = g('r-patm') || 760;
+      if (fio2 >= 21 && pao2 > 0 && pac > 0) { const A = NC.pAlv(fio2, pac, patm); put('r-o2', `<div class="big">${fmtN(A - pao2, 0)}<small>mmHg gradient A–a</small></div><dl class="kv"><dt>PAO₂</dt><dd>${fmtN(A, 0)} mmHg</dd><dt>Raport a/A</dt><dd>${fmtN(pao2 / A, 2)}</dd></dl>`); }
+      else put('r-o2', msg('info', 'Completați FiO₂, PaO₂ și PaCO₂.'));
+      const pip = g('r-pip'), peep = g('r-peep'), ti = g('r-ti'), rr = g('r-rr'), vt = g('r-vt');
+      if (pip > peep && ti > 0 && rr > 0 && ti < 60 / rr) {
+        const m = NC.mapVent(pip, peep, ti, rr), te = 60 / rr - ti;
+        let h3 = `<div class="big">${fmtN(m, 1)}<small>cmH₂O MAP estimată</small></div><dl class="kv"><dt>Te</dt><dd>${fmtN(te, 2)} s</dd><dt>I:E</dt><dd>1:${fmtN(te / ti, 1)}</dd>`;
+        if (P.valid) h3 += `<dt>Vt țintă 4–6 ml/kg</dt><dd>${fml(4 * P.kg)}–${fml(6 * P.kg)} ml</dd>`;
+        if (vt > 0 && P.valid) h3 += `<dt>Vt măsurat</dt><dd>${fmtN(vt / P.kg, 1)} ml/kg</dd><dt>Ventilație-minut</dt><dd>${fmtN(vt * rr / P.kg, 0)} ml/kg/min</dd>`;
+        h3 += '</dl><p class="note">Estimare pentru undă pătrată; ventilatorul afișează valoarea reală.</p>';
+        if (te < 0.25) h3 += msg('warn', 'Te sub 0,25 s: risc de air-trapping.');
+        put('r-o3', h3);
+      } else put('r-o3', msg('info', 'Completați PIP > PEEP, Ti și frecvența (Ti mai mic decât ciclul).'));
+      const c1 = g('r-c1'), c2 = g('r-c2');
+      put('r-o4', c1 > 0 && c2 > 0 && rr > 0 ? `<div class="big">${fmtN(rr * c1 / c2, 0)}<small>/min frecvență nouă</small></div><p class="note">de la ${fmtN(rr, 0)}/min</p>` : msg('info', 'Completați pCO₂ actual, țintă și frecvența.'));
+    }
+  });
+
+  /* ---------- Scoruri și criterii ---------- */
+  const SC = {
+    apgar: { t: 'Scorul Apgar', items: [['Frecvența cardiacă', ['Absentă', '<100/min', '≥100/min']], ['Efortul respirator', ['Absent', 'Slab, neregulat', 'Regulat, plâns viguros']], ['Tonusul muscular', ['Flasc', 'Flexie ușoară a membrelor', 'Mișcări active']], ['Reactivitatea la stimuli', ['Absentă', 'Grimasă', 'Plâns, tuse sau strănut']], ['Culoarea', ['Cianoză sau paloare generalizată', 'Corp roz, extremități cianotice', 'Complet roz']]],
+      interp: s => s >= 7 ? ['ok', '7–10: adaptare bună'] : s >= 4 ? ['warn', '4–6: depresie moderată'] : ['bad', '0–3: depresie severă'] },
+    silverman: { t: 'Scorul Silverman–Andersen', items: [['Mișcarea toracelui superior', ['Sincronă cu abdomenul', 'Întârziere la inspir', 'Respirație paradoxală (balans)']], ['Tiraj intercostal inferior', ['Absent', 'Abia vizibil', 'Marcat']], ['Retracție xifoidiană', ['Absentă', 'Abia vizibilă', 'Marcată']], ['Bătăi ale aripilor nazale', ['Absente', 'Minime', 'Marcate']], ['Geamăt expirator', ['Absent', 'Audibil cu stetoscopul', 'Audibil fără stetoscop']]],
+      interp: s => s === 0 ? ['ok', '0: fără detresă respiratorie'] : s <= 3 ? ['ok', '1–3: detresă ușoară'] : s <= 6 ? ['warn', '4–6: detresă moderată'] : ['bad', '≥7: detresă severă, insuficiență respiratorie iminentă'] },
+    downes: { t: 'Scorul Downes', items: [['Frecvența respiratorie', ['<60/min', '60–80/min', '>80/min']], ['Retracții', ['Absente', 'Ușoare', 'Moderate sau severe']], ['Cianoză', ['Absentă', 'Dispare cu FiO₂ ≤40%', 'Necesită FiO₂ >40%']], ['Intrarea aerului', ['Normală', 'Ușor diminuată', 'Mult diminuată sau absentă']], ['Geamăt', ['Absent', 'Audibil cu stetoscopul', 'Audibil fără stetoscop']]],
+      interp: s => s === 0 ? ['ok', '0: fără detresă'] : s <= 3 ? ['ok', '1–3: detresă ușoară'] : s <= 6 ? ['warn', '4–6: detresă moderată'] : ['bad', '>6: insuficiență respiratorie iminentă; gaze sanguine'] },
+    thompson: { t: 'Scorul Thompson (encefalopatie hipoxic-ischemică)', items: [['Tonus', ['Normal', 'Hipertonie', 'Hipotonie', 'Flasc']], ['Starea de conștiență', ['Normală', 'Hiperalert, privire fixă', 'Letargic', 'Comatos']], ['Convulsii', ['Absente', 'Rare (<3/zi)', 'Frecvente (>2/zi)']], ['Postura', ['Normală', 'Pumni strânși, pedalare', 'Flexie distală puternică', 'Decerebrare']], ['Reflexul Moro', ['Normal', 'Parțial', 'Absent']], ['Prehensiunea', ['Normală', 'Slabă', 'Absentă']], ['Suptul', ['Normal', 'Slab', 'Absent ± mușcă']], ['Respirația', ['Normală', 'Hiperventilație', 'Apnee scurte', 'Ventilație mecanică (apnee)']], ['Fontanela', ['Normală', 'Plină, netensionată', 'Tensionată']]],
+      interp: s => s === 0 ? ['ok', '0: normal'] : s <= 10 ? ['warn', '1–10: encefalopatie ușoară'] : s <= 14 ? ['bad', '11–14: encefalopatie moderată'] : ['bad', '15–22: encefalopatie severă'] },
+    nips: { t: 'NIPS: scala de durere', items: [['Expresia facială', ['Relaxată', 'Grimasă']], ['Plânsul', ['Absent', 'Scâncet', 'Plâns viguros']], ['Respirația', ['Relaxată', 'Modificată (neregulată, rapidă, apnee)']], ['Brațele', ['Relaxate', 'Flexie sau extensie']], ['Picioarele', ['Relaxate', 'Flexie sau extensie']], ['Starea de veghe', ['Doarme sau treaz liniștit', 'Agitat']]],
+      interp: s => s <= 2 ? ['ok', '0–2: fără durere sau durere ușoară'] : s <= 4 ? ['warn', '3–4: durere moderată'] : ['bad', '≥5: durere severă'] }
+  };
+  const SUBS = [['apgar', 'Apgar'], ['silverman', 'Silverman'], ['downes', 'Downes'], ['nsofa', 'nSOFA'], ['snappe', 'SNAPPE-II'], ['thompson', 'Thompson'], ['th', 'Criterii hipotermie'], ['nips', 'Durere (NIPS)'], ['bpd', 'DBP'], ['nec', 'ECN (Bell)']];
+  let curSub = LS.get('score', 'apgar'); if (!SUBS.some(s => s[0] === curSub)) curSub = 'apgar';
+  const optPanel = k => { const S = SC[k]; return `<div class="calc sc" data-sc="${k}"><div class="in"><h3>${S.t}</h3>${S.items.map((it, ii) => `<div class="item"><span class="il">${it[0]}</span><div class="seg">${it[1].map((o, oi) => `<label><input type="radio" name="s-${k}-${ii}" value="${oi}"${String(V(`s-${k}-${ii}`, '')) === String(oi) ? ' checked' : ''}><span>${oi} · ${o}</span></label>`).join('')}</div></div>`).join('')}<button type="button" class="ghost sm" data-reset="${k}" style="margin-top:12px">Resetează scorul</button></div><div class="out scorebox" id="s-o-${k}"></div></div>`; };
+  const NEC = [['IA', 'Suspiciune', 'Instabilitate termică, apnee, bradicardie, letargie', 'Reziduu gastric crescut, distensie ușoară, vărsături, sânge ocult în scaun', 'Normal sau dilatare intestinală, ileus ușor'], ['IB', 'Suspiciune', 'Ca IA', 'Sânge proaspăt în scaun', 'Ca IA'], ['IIA', 'ECN confirmată, formă ușoară', 'Ca IA', 'Plus zgomote intestinale absente, ± sensibilitate abdominală', 'Dilatare, ileus, pneumatoză intestinală'], ['IIB', 'ECN confirmată, formă moderată', 'Plus acidoză metabolică ușoară, trombocitopenie ușoară', 'Plus sensibilitate certă, ± celulita peretelui abdominal sau masă în fosa iliacă dreaptă', 'Ca IIA, plus gaz în vena portă, ± ascită'], ['IIIA', 'Avansată, intestin intact', 'Plus hipotensiune, bradicardie, apnee severă, acidoză mixtă, CID, neutropenie', 'Plus peritonită generalizată, sensibilitate marcată, distensie', 'Ca IIB, plus ascită certă'], ['IIIB', 'Avansată, perforație', 'Ca IIIA', 'Ca IIIA', 'Ca IIB, plus pneumoperitoneu']];
+  MODS.push({
+    id: 'scoruri', t: 'Scoruri și criterii',
+    html: () => `<div class="mh"><h2>Scoruri și criterii de diagnostic</h2></div>
+<div class="subnav" role="group" aria-label="Scoruri">${SUBS.map(([k, t]) => `<button type="button" data-sub="${k}" aria-pressed="${k === curSub}">${t}</button>`).join('')}</div>
+${['apgar', 'silverman', 'downes', 'thompson', 'nips'].map(optPanel).join('')}
+<div class="calc sc" data-sc="nsofa"><div class="in"><h3>nSOFA: insuficiența de organ în sepsis</h3><div class="grid">
+${F('s-ns-spo2', 'SpO₂', '%', 92)}${F('s-ns-fio2', 'FiO₂', '%', 40)}${SEL('s-ns-ino', 'Inotrope / vasopresoare', [['0', 'Niciunul'], ['1', 'Unul'], ['2', 'Două sau mai multe']], '0')}${F('s-ns-plt', 'Trombocite', '×10³/µL', 180)}
+</div>${CHK('s-ns-int', 'Intubat, pe ventilație mecanică', true)}${CHK('s-ns-st', 'Corticosteroizi sistemici pentru hipotensiune', false)}
+<p class="note">Componenta respiratorie se punctează numai la pacientul intubat (raport SpO₂/FiO₂). Wynn și Polin, 2020.</p></div><div class="out scorebox" id="s-o-nsofa"></div></div>
+<div class="calc sc" data-sc="snappe"><div class="in"><h3>SNAP-II și SNAPPE-II</h3><p class="note" style="margin-bottom:10px">Cele mai rele valori din primele 12 ore de la internare.</p><div class="grid">
+${F('s-sn-map', 'TA medie cea mai mică', 'mmHg', 32)}${F('s-sn-t', 'Temperatura cea mai mică', '°C', 36.2)}${F('s-sn-pao2', 'PaO₂', 'mmHg', 60)}${F('s-sn-fio2', 'FiO₂ la acel moment', '%', 40)}${F('s-sn-ph', 'pH-ul cel mai mic', '', 7.22)}${F('s-sn-uo', 'Diureză', 'ml/kg/h', 1.5)}${F('s-sn-bw', 'Greutate la naștere', 'g', '', { ph: 'din fișa pacientului' })}${F('s-sn-ap', 'Apgar la 5 minute', '', 8)}
+</div>${CHK('s-sn-sz', 'Convulsii multiple', false)}${CHK('s-sn-sga', 'Mic pentru vârsta gestațională (sub percentila 3)', false)}
+<p class="note">Pragurile originale de temperatură sunt în °F (95,6 °F ≈ 35,3 °C; 95 °F = 35,0 °C); aplicația convertește automat. Raportul PaO₂/FiO₂ folosește FiO₂ în procente. Richardson și colab., 2001.</p></div><div class="out scorebox" id="s-o-snappe"></div></div>
+<div class="calc sc" data-sc="th"><div class="in"><h3>Eligibilitate pentru hipotermie terapeutică (criteriile TOBY)</h3>
+<div class="item"><span class="il">Condiții de bază</span><div>${CHK('s-th-ga', 'VG ≥36 săptămâni', false)}${CHK('s-th-age', 'Vârsta ≤6 ore', false)}</div></div>
+<div class="item"><span class="il">Criteriul A: cel puțin unul</span><div>${CHK('s-th-a1', 'Apgar ≤5 la 10 minute', false)}${CHK('s-th-a2', 'Resuscitare continuă la 10 minute (ventilație pe mască sau sondă)', false)}${CHK('s-th-a3', 'pH &lt;7,00 sau BE ≤ −16 mmol/L în primele 60 de minute (cordon, arterial, venos sau capilar)', false)}</div></div>
+<div class="item"><span class="il">Criteriul B: encefalopatie moderată sau severă</span><div>${CHK('s-th-b0', 'Alterarea stării de conștiență (letargie, stupor sau comă)', false)}<p class="note">și cel puțin unul dintre:</p>${CHK('s-th-b1', 'Hipotonie', false)}${CHK('s-th-b2', 'Reflexe anormale, inclusiv oculomotorii sau pupilare', false)}${CHK('s-th-b3', 'Supt slab sau absent', false)}${CHK('s-th-b4', 'Convulsii clinice', false)}</div></div>
+<button type="button" class="ghost sm" data-reset="th">Resetează</button></div><div class="out scorebox" id="s-o-th"></div></div>
+<div class="calc sc" data-sc="bpd"><div class="in"><h3>Displazia bronhopulmonară (Jensen 2019)</h3>
+${SEL('s-bpd', 'Suport respirator la 36 de săptămâni PMA', [['0', 'Fără suport (aer atmosferic)'], ['1', 'Canulă nazală ≤2 L/min'], ['2', 'Canulă nazală >2 L/min sau CPAP / NIPPV'], ['3', 'Ventilație invazivă']], '0')}
+<p class="note" style="margin-top:10px">Pentru prematurii născuți sub 32 de săptămâni, evaluat la 36 de săptămâni PMA, indiferent de FiO₂. Definiția NICHD 2001 (O₂ ≥28 de zile, apoi gradare la 36 săptămâni după FiO₂) rămâne folosită în multe studii.</p></div><div class="out scorebox" id="s-o-bpd"></div></div>
+<div class="calc sc" data-sc="nec" style="grid-template-columns:minmax(0,1fr)"><div class="in"><h3>Enterocolita ulcero-necrotică: stadializarea Bell modificată (Walsh și Kliegman)</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Stadiu</th><th>Semne sistemice</th><th>Semne intestinale</th><th>Radiologic</th></tr></thead><tbody>${NEC.map(r => `<tr><td><b>${r[0]}</b><br><span class="note">${r[1]}</span></td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('')}</tbody></table></div></div></div>`,
+    calc(t) {
+      if (t && t.dataset && t.dataset.sub) return;
+      $$('.sc').forEach(s => { s.style.display = s.dataset.sc === curSub ? '' : 'none'; });
+      $$('[data-sub]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sub === curSub));
+      for (const k of Object.keys(SC)) {
+        const S = SC[k]; let sum = 0, n = 0;
+        S.items.forEach((_, ii) => { const c = $(`input[name="s-${k}-${ii}"]:checked`); if (c) { sum += +c.value; n++; } });
+        const it = S.interp(sum);
+        put(`s-o-${k}`, `<div class="big">${sum}<small>puncte</small></div><p class="note">${n} din ${S.items.length} itemi completați</p>${n === S.items.length ? msg(it[0], it[1]) : msg('info', 'Completați toți itemii pentru interpretare.')}`);
+      }
+      // nSOFA
+      const ns = NC.nsofa({ intub: gc('s-ns-int'), spo2: g('s-ns-spo2'), fio2: g('s-ns-fio2'), ino: +gs('s-ns-ino'), ster: gc('s-ns-st'), plt: g('s-ns-plt') });
+      put('s-o-nsofa', ok(ns.total) ? `<div class="big">${ns.total}<small>/ 15</small></div><table><tbody><tr><td>Respirator${gc('s-ns-int') ? ` (SpO₂/FiO₂ ${fmtN(ns.sf, 0)})` : ''}</td><td class="n">${ns.r}</td></tr><tr><td>Cardiovascular</td><td class="n">${ns.c}</td></tr><tr><td>Hematologic</td><td class="n">${ns.h}</td></tr></tbody></table><p class="note">Un scor mai mare indică disfuncție de organ mai severă și s-a asociat cu mortalitate mai mare în sepsisul cu debut tardiv.</p>` : msg('info', 'Completați SpO₂, FiO₂ și trombocitele.'));
+      // SNAPPE-II
+      const bw = ok(g('s-sn-bw')) ? g('s-sn-bw') : P.bw;
+      const sv = { map: g('s-sn-map'), temp: g('s-sn-t'), pao2: g('s-sn-pao2'), fio2: g('s-sn-fio2'), ph: g('s-sn-ph'), seiz: gc('s-sn-sz'), uo: g('s-sn-uo'), bw, sga: gc('s-sn-sga'), apgar5: g('s-sn-ap') };
+      if (['map', 'temp', 'pao2', 'fio2', 'ph', 'uo', 'bw', 'apgar5'].every(k => ok(sv[k])) && sv.fio2 > 0) {
+        const s = NC.snappe(sv), p = s.pts;
+        const rows = [['TA medie', p.map], [`Temperatura (${fmtN(s.tf, 1)} °F)`, p.temp], [`PaO₂/FiO₂ (${fmtN(s.pf, 2)})`, p.pf], ['pH', p.ph], ['Convulsii multiple', p.seiz], ['Diureză', p.uo], ['Greutate la naștere', p.bw], ['SGA', p.sga], ['Apgar 5 min <7', p.apgar]];
+        put('s-o-snappe', `<div class="row" style="gap:28px"><div><span class="note">SNAP-II</span><div class="big">${s.snap}</div></div><div><span class="note">SNAPPE-II</span><div class="big">${s.snappe}</div></div></div><table><tbody>${rows.map(([a, b], i) => `<tr${i === 6 ? ' style="border-top:2px solid var(--line)"' : ''}><td>${a}</td><td class="n">${b}</td></tr>`).join('')}</tbody></table><p class="note">Scor mai mare = risc de mortalitate mai mare. Primele 6 rânduri formează SNAP-II; ultimele 3 sunt extensia perinatală.</p>`);
+      } else put('s-o-snappe', msg('info', 'Completați toate valorile.'));
+      // hipotermie
+      const base = gc('s-th-ga') && gc('s-th-age'), A = gc('s-th-a1') || gc('s-th-a2') || gc('s-th-a3'), B = gc('s-th-b0') && (gc('s-th-b1') || gc('s-th-b2') || gc('s-th-b3') || gc('s-th-b4'));
+      const miss = [!base && 'condițiile de bază (VG ≥36 săpt, ≤6 h)', !A && 'criteriul A', !B && 'criteriul B'].filter(Boolean);
+      put('s-o-th', `${base && A && B ? msg('ok', 'Îndeplinește criteriile A și B: candidat pentru hipotermie terapeutică.') : msg('info', 'Lipsesc: ' + miss.join(', ') + '.')}<p class="note">${P.valid ? `Pacientul curent: VG ${P.gaW}+${P.gaD} săpt. ` : ''}Criteriul C (aEEG anormal) a fost folosit în TOBY, dar nu mai este obligatoriu în multe protocoale. Hipotermia se inițiază ideal în primele 6 ore.</p>`);
+      // DBP
+      const b = +gs('s-bpd');
+      put('s-o-bpd', `<div class="big">${b === 0 ? 'Fără DBP' : 'Grad ' + b}</div>${b === 0 ? msg('ok', 'Fără suport respirator la 36 săpt PMA.') : msg(b === 3 ? 'bad' : 'warn', ['', 'DBP grad 1', 'DBP grad 2', 'DBP grad 3'][b])}`);
+    }
+  });
+
+  /* ---------- Creștere ---------- */
+  let MEAS = LS.get('meas', []);
+  let LMS = LS.get('lms', null);
+  const MLAB = { weight: ['Greutate', 'g'], length: ['Lungime', 'cm'], hc: ['Perimetru cranian', 'cm'] };
+  const pmaOf = d => (P.gaW * 7 + P.gaD + d) / 7;
+  function lmsRows(sex, m) { return LMS && LMS.data && LMS.data[sex] && LMS.data[sex][m] ? LMS.data[sex][m] : null; }
+  function zOf(m, x, age) {
+    const rows = lmsRows(P.sex, m); if (!rows) return null;
+    const p = NC.lmsAt(rows, age); if (!p) return null;
+    const kgUnit = m === 'weight' && rows[0].M < 20;
+    const z = NC.lmsZ(kgUnit ? x / 1000 : x, p.L, p.M, p.S); return { z, pc: NC.cdf(z) * 100 };
+  }
+  function allWeights() {
+    const L = MEAS.filter(r => ok(r.w)).map(r => ({ d: r.d, w: r.w }));
+    if (!L.some(r => r.d === 0) && ok(P.bw)) L.push({ d: 0, w: P.bw, birth: true });
+    return L.sort((a, b) => a.d - b.d);
+  }
+  function parseLMS(text) {
+    const out = { M: {}, F: {} }; let n = 0;
+    const sexOf = s => /^(m|male|b|boys?|masc(ulin)?|b[aă]ie[tț]i?|b[aă]iat|1)$/i.test(s) ? 'M' : /^(f|female|g|girls?|fem(inin)?|fete|fat[aă]|2)$/i.test(s) ? 'F' : null;
+    const mOf = s => /^(w|wt|weight|greutate)$/i.test(s) ? 'weight' : /^(l|len|length|lungime)$/i.test(s) ? 'length' : /^(hc|head|head_?circ(umference)?|pc|perimetru( cranian)?)$/i.test(s) ? 'hc' : null;
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      const sep = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
+      const c = line.split(sep).map(x => x.trim().replace(/^"|"$/g, ''));
+      if (c.length < 6) continue;
+      const sx = sexOf(c[0]), m = mOf(c[1]), a = num(c[2]), L = num(c[3]), M = num(c[4]), S = num(c[5]);
+      if (!sx || !m || ![a, L, M, S].every(ok)) continue;
+      (out[sx][m] = out[sx][m] || []).push({ a, L, M, S }); n++;
+    }
+    for (const s of ['M', 'F']) for (const m in out[s]) out[s][m].sort((x, y) => x.a - y.a);
+    return { data: out, n };
+  }
+  const niceStep = (span, n) => { const raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; };
+  function drawGrowth() {
+    const s = $('#c-svg'); if (!s || !P.valid) return;
+    const W = s.clientWidth, H = s.clientHeight; if (!W || !H) return;
+    const m = gs('c-m') || 'weight', [lab, unit] = MLAB[m];
+    const pts = (m === 'weight' ? allWeights().map(r => ({ x: pmaOf(r.d), y: r.w })) : MEAS.filter(r => ok(r[m === 'length' ? 'l' : 'hc'])).map(r => ({ x: pmaOf(r.d), y: r[m === 'length' ? 'l' : 'hc'] }))).sort((a, b) => a.x - b.x);
+    const rows = lmsRows(P.sex, m), kgU = rows && m === 'weight' && rows[0].M < 20 ? 1000 : 1;
+    let x0, x1;
+    if (pts.length) { x0 = Math.floor(Math.min(...pts.map(p => p.x))) - 1; x1 = Math.ceil(Math.max(...pts.map(p => p.x))) + 2; if (x1 - x0 < 6) x1 = x0 + 6; }
+    else { x0 = Math.max(22, P.gaW - 1); x1 = x0 + 8; }
+    if (rows) { x0 = Math.max(x0, rows[0].a); x1 = Math.min(x1, rows[rows.length - 1].a); }
+    const curves = [];
+    if (rows) for (const [z, n] of [[-1.8808, 'P3'], [-1.2816, 'P10'], [0, 'P50'], [1.2816, 'P90'], [1.8808, 'P97']]) {
+      const c = []; for (let a = x0; a <= x1 + 1e-9; a += (x1 - x0) / 60) { const p = NC.lmsAt(rows, a); if (p) c.push({ x: a, y: NC.lmsX(z, p.L, p.M, p.S) * kgU }); }
+      curves.push({ n, c });
+    }
+    const ys = pts.map(p => p.y).concat(...curves.map(c => c.c.map(p => p.y)));
+    if (!ys.length) { s.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">Adăugați măsurători pentru a vedea graficul</text>`; return; }
+    let y0 = Math.min(...ys), y1 = Math.max(...ys); const pad = (y1 - y0 || y1 * 0.2 || 1) * 0.08; y0 -= pad; y1 += pad;
+    const ml = 52, mr = W < 520 ? 12 : 40, mt = 12, mb = 30;
+    const X = x => ml + (x - x0) / (x1 - x0) * (W - ml - mr), Y = y => mt + (1 - (y - y0) / (y1 - y0)) * (H - mt - mb);
+    let o = '';
+    const ys1 = niceStep(y1 - y0, H < 260 ? 4 : 6);
+    for (let v = Math.ceil(y0 / ys1) * ys1; v <= y1; v += ys1) o += `<line x1="${ml}" x2="${W - mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${ml - 6}" y="${Y(v) + 4}" text-anchor="end">${fmtN(v, 1)}</text>`;
+    const xs = W < 520 ? 4 : 2;
+    for (let v = Math.ceil(x0 / xs) * xs; v <= x1; v += xs) o += `<line x1="${X(v)}" x2="${X(v)}" y1="${mt}" y2="${H - mb}" stroke="var(--line)"/><text x="${X(v)}" y="${H - mb + 16}" text-anchor="middle">${v}</text>`;
+    o += `<text x="${W - mr}" y="${H - 4}" text-anchor="end">PMA (săptămâni)</text>`;
+    for (const c of curves) { if (!c.c.length) continue; o += `<path d="${c.c.map((p, i) => (i ? 'L' : 'M') + X(p.x).toFixed(1) + ' ' + Y(p.y).toFixed(1)).join('')}" fill="none" stroke="var(--pri)" stroke-width="${c.n === 'P50' ? 2 : 1}" stroke-dasharray="${c.n === 'P50' ? '' : '4 3'}"/>`; if (W >= 520) { const l = c.c[c.c.length - 1]; o += `<text x="${X(l.x) + 4}" y="${Y(l.y) + 4}">${c.n}</text>`; } }
+    if (pts.length > 1) o += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + X(p.x).toFixed(1) + ' ' + Y(p.y).toFixed(1)).join('')}" fill="none" stroke="var(--bad)" stroke-width="1.5"/>`;
+    o += pts.map(p => `<circle class="dot" cx="${X(p.x)}" cy="${Y(p.y)}" r="4"/>`).join('');
+    o += `<text x="${ml}" y="${mt + 2}" dy="-2">${lab} (${unit})</text>`;
+    s.innerHTML = o;
+  }
+  MODS.push({
+    id: 'crestere', t: 'Creștere',
+    html: () => `<div class="mh"><h2>Creștere</h2><span class="sub">Măsurători, viteza de creștere și curbe de referință</span></div>
+<div class="calc"><div class="in"><h3>Adaugă o măsurătoare</h3><div class="grid" data-nokeep>
+<label class="f"><span class="l">Vârsta postnatală</span><span class="ib"><input id="c-d" inputmode="numeric" data-nokeep><span class="u">zile</span></span></label>
+<label class="f"><span class="l">Greutate</span><span class="ib"><input id="c-w" inputmode="decimal" data-nokeep><span class="u">g</span></span></label>
+<label class="f"><span class="l">Lungime</span><span class="ib"><input id="c-l" inputmode="decimal" data-nokeep><span class="u">cm</span></span></label>
+<label class="f"><span class="l">Perimetru cranian</span><span class="ib"><input id="c-hc" inputmode="decimal" data-nokeep><span class="u">cm</span></span></label>
+</div><div class="row" style="margin-top:12px"><button type="button" class="btn" id="c-add">Adaugă</button><span class="note" id="c-msg"></span></div>
+<div id="c-tbl" style="margin-top:16px"></div></div>
+<div class="out" id="c-out"></div></div>
+<div class="calc" style="grid-template-columns:minmax(0,1fr)"><div class="in"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3>Grafic</h3><div style="width:220px">${SEL('c-m', 'Parametru', [['weight', 'Greutate'], ['length', 'Lungime'], ['hc', 'Perimetru cranian']], 'weight')}</div></div>
+<div class="fig"><svg id="c-svg" role="img" aria-label="Graficul de creștere"></svg></div><p class="note" id="c-ref" style="margin-top:8px"></p></div></div>
+<div class="calc" style="grid-template-columns:minmax(0,1fr)"><details class="in"><summary class="sum">Date de referință pentru curbe (Fenton, INTERGROWTH-21st sau altele)</summary>
+<div style="display:grid;gap:10px;margin-top:10px"><p class="note">Datele LMS Fenton 2013/2025 sunt protejate prin licență și se obțin gratuit pentru uz într-un spital, la cerere, de la autoare (tfenton@ucalgary.ca). După ce le aveți, lipiți-le aici în format CSV, câte un rând pe vârstă: <code>sex, parametru, vârsta (săptămâni), L, M, S</code>. Exemplu: <code>M, weight, 30, 0.89, 1.39, 0.17</code>. Sex: M/F; parametru: weight, length sau hc; greutatea în kg sau în g. Datele rămân doar în acest browser.</p>
+<textarea id="c-lms" data-nokeep placeholder="sex, parametru, vârstă, L, M, S"></textarea>
+<div class="row"><input type="file" id="c-file" accept=".csv,.txt,.tsv" data-nokeep style="max-width:320px"><button type="button" class="btn sm" id="c-load">Încarcă datele</button><button type="button" class="ghost sm" id="c-clear">Șterge datele de referință</button><span class="note" id="c-lmsmsg"></span></div></div></details></div>`,
+    calc() {
+      if (!P.valid) { put('c-out', needPt()); put('c-tbl', ''); return; }
+      const cd = $('#c-d'); if (cd && !cd.value) cd.placeholder = String(P.pna);
+      const W = allWeights();
+      const rows = [...new Set([...MEAS.map(r => r.d), ...W.map(r => r.d)])].sort((a, b) => a - b).map(d => {
+        const m = MEAS.find(r => r.d === d) || {}, w = W.find(r => r.d === d); const i = W.indexOf(w);
+        const gv = w && i > 0 ? NC.gvExp(W[i - 1].w, w.w, w.d - W[i - 1].d) : NaN;
+        return { d, w: w ? w.w : NaN, birth: w && w.birth, l: m.l, hc: m.hc, gv, inMeas: MEAS.some(r => r.d === d) };
+      });
+      const zc = (m, x, d) => { const z = ok(x) ? zOf(m, x, pmaOf(d)) : null; return z ? ` <span class="note">P${fmtN(z.pc, 0)}</span>` : ''; };
+      put('c-tbl', rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Ziua</th><th>PMA</th><th class="n">Greutate</th><th class="n">g/kg/zi</th><th class="n">Lungime</th><th class="n">PC</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${r.d}${r.birth ? ' (naștere)' : ''}</td><td>${NC.wd(P.gaW * 7 + P.gaD + r.d).w}+${NC.wd(P.gaW * 7 + P.gaD + r.d).d}</td><td class="n">${ok(r.w) ? fmtN(r.w, 0) + ' g' + zc('weight', r.w, r.d) : ''}</td><td class="n">${ok(r.gv) ? fmtN(r.gv, 1) : ''}</td><td class="n">${ok(r.l) ? fmtN(r.l, 1) + zc('length', r.l, r.d) : ''}</td><td class="n">${ok(r.hc) ? fmtN(r.hc, 1) + zc('hc', r.hc, r.d) : ''}</td><td>${r.inMeas ? `<button type="button" class="ghost sm" data-del="${r.d}" aria-label="Șterge ziua ${r.d}">Șterge</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '');
+      let h = '';
+      const last = W[W.length - 1];
+      if (W.length >= 2) {
+        const ref = [...W].reverse().find(r => last.d - r.d >= 5) || W[0];
+        const gv = NC.gvExp(ref.w, last.w, last.d - ref.d);
+        h += `<div><span class="note">Viteza de creștere în greutate (ziua ${ref.d} → ${last.d})</span><div class="big">${fmtN(gv, 1)}<small>g/kg/zi</small></div></div>${chip(gv >= 15 ? 'ok' : gv >= 10 ? 'warn' : 'bad', gv >= 15 ? 'la țintă (≥15 g/kg/zi)' : 'sub ținta de 15–20 g/kg/zi')}`;
+        const reg = W.find(r => r.d > 0 && r.w >= P.bw);
+        h += `<dl class="kv"><dt>Greutatea la naștere</dt><dd>${reg ? 'recuperată în ziua ' + reg.d : 'nerecuperată încă'}</dd><dt>Scădere maximă</dt><dd>${fmtN(Math.min(0, ...W.map(r => (r.w - P.bw) / P.bw * 100)), 1)}%</dd></dl>`;
+      } else h += msg('info', 'Adăugați greutăți pentru a calcula viteza de creștere. Greutatea la naștere din fișa pacientului este inclusă automat.');
+      const LH = MEAS.filter(r => ok(r.l)), HH = MEAS.filter(r => ok(r.hc));
+      const wk = (A, k) => A.length >= 2 && A[A.length - 1].d > A[0].d ? (A[A.length - 1][k] - A[0][k]) / ((A[A.length - 1].d - A[0].d) / 7) : NaN;
+      const lv = wk(LH, 'l'), hv = wk(HH, 'hc');
+      if (ok(lv) || ok(hv)) h += `<dl class="kv">${ok(lv) ? `<dt>Lungime</dt><dd>${fmtN(lv, 2)} cm/săpt</dd>` : ''}${ok(hv) ? `<dt>Perimetru cranian</dt><dd>${fmtN(hv, 2)} cm/săpt</dd>` : ''}</dl><p class="note">Ținte orientative: lungime ≈ 1 cm/săpt; perimetru cranian ≈ 0,7–1 cm/săpt.</p>`;
+      h += '<p class="note">Viteza se calculează cu modelul exponențial (Patel 2005).</p>';
+      put('c-out', h);
+      put('c-ref', LMS && LMS.n ? `Curbe de referință încărcate: ${LMS.n} rânduri${LMS.name ? ' (' + esc(LMS.name) + ')' : ''}. Percentilele 3, 10, 50, 90, 97 pentru sexul ${P.sex === 'F' ? 'feminin' : 'masculin'}.` : 'Nu sunt încărcate curbe de referință: graficul arată doar măsurătorile. Vedeți secțiunea de mai jos.');
+      drawGrowth();
+    }
+  });
+
+  /* ---------- Despre ---------- */
+  MODS.push({
+    id: 'despre', t: 'Despre',
+    html: () => `<div class="mh"><h2>Despre aplicație</h2></div>
+<div class="calc" style="grid-template-columns:minmax(0,1fr)"><div class="in" style="display:grid;gap:12px;max-width:760px">
+<p>NeoBega este un instrument de calcul pentru personalul medical din terapia intensivă neonatală. Rezultatele sunt orientative: verificați fiecare doză cu protocolul secției și cu o sursă de referință actualizată, iar decizia clinică aparține medicului.</p>
+<p>Datele introduse (pacientul curent, măsurătorile, valorile salvate ale secției) rămân numai în acest browser, pe acest dispozitiv. Nu introduceți nume sau date de identificare ale pacienților.</p>
+<h3>Surse principale</h3>
+<ul class="lst">
+<li>ESPGHAN/ESPEN/ESPR/CSPEN 2018, ghidurile de nutriție parenterală pediatrică (Clin Nutr 2018;37): lichide și electroliți, carbohidrați, aminoacizi, lipide, Ca/P/Mg, energie.</li>
+<li>Neofax / Young și Mangum; AAP Red Book 2021 (ampicilină); RCP-urile produselor (surfactant, ibuprofen).</li>
+<li>European Resuscitation Council Guidelines 2025: Newborn resuscitation and support of transition of infants at birth. Resuscitation 2025;215 Suppl 1:110766.</li>
+<li>Wynn JL, Polin RA. nSOFA. Pediatr Res 2020. Richardson DK și colab. SNAP-II și SNAPPE-II. J Pediatr 2001;138:92–100.</li>
+<li>Thompson CM și colab. Acta Paediatr 1997 (scorul Thompson). Azzopardi D și colab. Studiul TOBY, NEJM 2009.</li>
+<li>Jensen EA și colab. Diagnosticul DBP. Am J Respir Crit Care Med 2019. Walsh MC, Kliegman RM. Stadializarea ECN, Pediatr Clin North Am 1986.</li>
+<li>Kempley ST și colab. Lungimea sondei endotraheale, Resuscitation 2008. Shukla H, Ferrara A. Catetere ombilicale, Am J Dis Child 1986.</li>
+<li>Patel AL și colab. Viteza de creștere, Pediatrics 2005;116:1466–73.</li>
+</ul>
+<div class="row"><button type="button" class="btn" id="x-install" hidden>Instalează ca aplicație pe acest calculator</button><button type="button" class="ghost" id="x-reset">Șterge toate datele salvate</button></div>
+</div></div>`,
+    calc() { }
+  });
+
+  /* =========================================================
+     montaj, rutare, evenimente
+     ========================================================= */
+  const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="9" fill="#f1fafb"/><path d="M9 22V10l14 12V10" fill="none" stroke="#0d4954" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  $('#pt').innerHTML = `<div class="pt-in"><div class="pt-top"><div class="brand">${LOGO}<b>NeoBega</b><span>TIN</span></div><div class="pt-sum" id="p-sum"></div></div>
+<details class="ptd" id="ptd"><summary>Datele pacientului</summary><div class="pt-f" style="margin-top:8px">
+${F('p-w', 'Greutate actuală', 'g', 1250)}${F('p-bw', 'Greutate la naștere', 'g', 1180)}
+<div class="f"><span class="l">VG la naștere</span><span class="ga2"><input id="p-ga" inputmode="numeric" value="${esc(V('p-ga', 28))}" aria-label="VG, săptămâni"><span class="u">săpt</span><input id="p-gad" inputmode="numeric" value="${esc(V('p-gad', 3))}" aria-label="VG, zile"><span class="u">z</span></span></div>
+${F('p-pna', 'Vârsta postnatală', 'zile', 5, { hint: '0 = ziua nașterii' })}${SEL('p-sex', 'Sex', [['M', 'Masculin'], ['F', 'Feminin']], 'M')}
+<div class="f"><span class="l">&nbsp;</span><button type="button" class="ghost" id="p-new">Pacient nou</button></div>
+</div></details><div id="p-warn"></div></div>`;
+  $('#nav').innerHTML = `<button type="button" class="pchip" id="pchip">Pacient</button>${MODS.map(m => `<a href="#${m.id}">${m.t}</a>`).join('')}`;
+  $('#main').innerHTML = MODS.map(m => `<section class="mod" id="m-${m.id}" aria-label="${m.t}">${m.html()}</section>`).join('');
+  if (innerWidth > 760 || !has(VALS, 'p-w')) $('#ptd').open = true;
+
+  let curMod = null;
+  function show(id) {
+    curMod = id;
+    $$('.mod').forEach(s => s.classList.toggle('on', s.id === 'm-' + id));
+    $$('#nav a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + id ? 'page' : 'false'));
+    const a = $(`#nav a[href="#${id}"]`); if (a) a.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    LS.set('mod', id);
+    const m = MODS.find(x => x.id === id); if (m) m.calc();
+  }
+  function route() { const h = location.hash.slice(1); show(MODS.some(m => m.id === h) ? h : (MODS.some(m => m.id === LS.get('mod')) ? LS.get('mod') : 'gir')); }
+  let saveT = null;
+  function saveVals() { clearTimeout(saveT); saveT = setTimeout(() => LS.set('vals', VALS), 250); }
+  function keep(t) {
+    if (t.hasAttribute('data-nokeep') || t.closest('[data-nokeep]')) return;
+    if (t.type === 'radio') { if (t.name) VALS[t.name] = t.value; }
+    else if (t.type === 'checkbox') { if (t.id) VALS[t.id] = t.checked; }
+    else if (t.id) VALS[t.id] = t.value;
+    saveVals();
+  }
+  function onInput(e) {
+    const t = e.target; if (!(t instanceof HTMLElement) || t.type === 'file') return;
+    keep(t);
+    if (t.closest('#pt')) { readPatient(); const m = MODS.find(x => x.id === curMod); if (m) m.calc(); return; }
+    const sec = t.closest('.mod'); if (!sec) return;
+    const m = MODS.find(x => 'm-' + x.id === sec.id); if (m) m.calc(t);
+  }
+  document.addEventListener('input', onInput);
+  document.addEventListener('change', e => { const t = e.target; if (t.tagName === 'SELECT' || t.type === 'checkbox' || t.type === 'radio') onInput(e); });
+
+  function ask(text, yes, onYes) {
+    const d = $('#dlg'); put('dlg-t', text); $('#dlg-y').textContent = yes; d.classList.add('on');
+    $('#dlg-y').onclick = () => { d.classList.remove('on'); onYes(); };
+    $('#dlg-n').onclick = () => d.classList.remove('on');
+    $('#dlg-n').focus();
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#dlg').classList.remove('on'); });
+
+  document.addEventListener('click', e => {
+    const t = e.target.closest('button,a'); if (!t) return;
+    if (t.id === 'pchip') { $('#ptd').open = true; scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => $('#p-w').focus({ preventScroll: true }), 300); return; }
+    if (t.dataset.drug) { curDrug = t.dataset.drug; LS.set('drug', curDrug); drugList(); drugCard(); if (innerWidth <= 860) $('#d-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (t.id === 'd-save') {
+      const D = drugById(curDrug); let ri = +(regSel[D.id] || 0); if (!D.regs[ri]) ri = 0;
+      const reg = D.regs[ri], ruleD = reg.rule && NC.RULES[reg.rule](P.p).d !== undefined;
+      const o = OV[D.id] || {}; const st = g('d-st'), fin = g('d-fin'), dose = g('d-dose');
+      if (st > 0) o.st = st; o.fin = ok(fin) && fin > 0 ? fin : null;
+      if (!ruleD && ok(dose)) { o.d = o.d || {}; o.d[ri] = dose; }
+      OV[D.id] = o; LS.set('drugov', OV); drugList(); drugCard();
+      put('d-saved', ruleD ? 'Salvat (concentrațiile). Doza acestei indicații rămâne calculată din tabel.' : 'Salvat pe acest dispozitiv.');
+      return;
+    }
+    if (t.id === 'n-apply') { VALS['n-man'] = {}; saveVals(); MODS.find(m => m.id === 'np').calc(); return; }
+    if (t.id === 'x-install') { installer && installer.install.request(); return; }
+    if (t.id === 'd-reset') { delete OV[curDrug]; LS.set('drugov', OV); drugList(); drugCard(); return; }
+    if (t.dataset.sub) { curSub = t.dataset.sub; LS.set('score', curSub); MODS.find(m => m.id === 'scoruri').calc(); return; }
+    if (t.dataset.reset) {
+      const k = t.dataset.reset;
+      $$(`#m-scoruri [data-sc="${k}"] input`).forEach(i => { if (i.type === 'radio' || i.type === 'checkbox') { i.checked = false; delete VALS[i.name || i.id]; delete VALS[i.id]; } });
+      saveVals(); MODS.find(m => m.id === 'scoruri').calc(); return;
+    }
+    if (t.id === 'c-add') {
+      const d = ok(g('c-d')) ? Math.round(g('c-d')) : P.pna, w = g('c-w'), l = g('c-l'), hc = g('c-hc');
+      if (!(d >= 0)) return put('c-msg', 'Introduceți vârsta în zile.');
+      if (![w, l, hc].some(ok)) return put('c-msg', 'Introduceți cel puțin o valoare.');
+      if (ok(w) && (w < 300 || w > 8000)) return put('c-msg', 'Greutatea trebuie să fie în grame (300–8000).');
+      const r = MEAS.find(x => x.d === d) || { d }; if (ok(w)) r.w = w; if (ok(l)) r.l = l; if (ok(hc)) r.hc = hc;
+      MEAS = MEAS.filter(x => x.d !== d).concat([r]).sort((a, b) => a.d - b.d); LS.set('meas', MEAS);
+      ['c-d', 'c-w', 'c-l', 'c-hc'].forEach(i => { $('#' + i).value = ''; }); put('c-msg', `Adăugat: ziua ${d}.`);
+      MODS.find(m => m.id === 'crestere').calc(); return;
+    }
+    if (t.dataset.del !== undefined) { const d = +t.dataset.del; MEAS = MEAS.filter(x => x.d !== d); LS.set('meas', MEAS); MODS.find(m => m.id === 'crestere').calc(); return; }
+    if (t.id === 'c-load') {
+      const txt = $('#c-lms').value; const r = parseLMS(txt);
+      if (!r.n) return put('c-lmsmsg', 'Nu am găsit rânduri valide (sex, parametru, vârstă, L, M, S).');
+      LMS = { data: r.data, n: r.n, name: $('#c-file').files[0]?.name || '' }; LS.set('lms', LMS); put('c-lmsmsg', `Încărcate ${r.n} rânduri.`); MODS.find(m => m.id === 'crestere').calc(); return;
+    }
+    if (t.id === 'c-clear') { LMS = null; LS.del('lms'); put('c-lmsmsg', 'Datele de referință au fost șterse.'); MODS.find(m => m.id === 'crestere').calc(); return; }
+    if (t.id === 'p-new') {
+      ask('Ștergeți datele pacientului curent, măsurătorile și scorurile completate? Setările secției rămân.', 'Pacient nou', () => {
+        ['p-w', 'p-bw', 'p-ga', 'p-gad', 'p-pna'].forEach(i => { $('#' + i).value = ''; VALS[i] = ''; });
+        for (const k of Object.keys(VALS)) if (k.startsWith('s-')) delete VALS[k];
+        $$('#m-scoruri input[type=radio], #m-scoruri input[type=checkbox]').forEach(i => { i.checked = false; });
+        MEAS = []; LS.set('meas', MEAS); saveVals(); readPatient(); $('#ptd').open = true; $('#p-w').focus(); const m = MODS.find(x => x.id === curMod); if (m) m.calc();
+      });
+      return;
+    }
+    if (t.id === 'x-reset') {
+      ask('Ștergeți toate datele salvate pe acest dispozitiv (pacient, măsurători, valorile secției, curbele de referință)?', 'Șterge tot', () => {
+        for (const k of ['vals', 'meas', 'lms', 'drugov', 'drug', 'reg', 'score', 'mod']) LS.del(k);
+        location.hash = ''; location.reload();
+      });
+    }
+  });
+  document.addEventListener('change', e => {
+    if (e.target.id === 'c-file') { const f = e.target.files[0]; if (!f) return; f.text().then(txt => { $('#c-lms').value = txt; put('c-lmsmsg', `Fișier citit: ${esc(f.name)}. Apăsați „Încarcă datele”.`); }).catch(() => put('c-lmsmsg', 'Fișierul nu a putut fi citit.')); }
+  });
+  addEventListener('hashchange', route);
+  const ro = new ResizeObserver(() => { if (curMod === 'crestere') drawGrowth(); });
+  ro.observe($('#c-svg'));
+
+  let installer = null;
+  (async () => { try { if (!window.claude || !window.claude.use) return; const d = await window.claude.use('desktop'); if (d && d.install && await d.install.state() === 'available') { installer = d; $('#x-install').hidden = false; } } catch (e) { /* indisponibil */ } })();
+  readPatient();
+  route();
+}
+
+</script>
+</body>
+</html>
