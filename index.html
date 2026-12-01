@@ -1376,61 +1376,13 @@ ${SEL('s-bpd', 'Suport respirator la 36 de săptămâni PMA', [['0', 'Fără sup
     o += `<text x="${ml}" y="${mt + 2}" dy="-2">${lab} (${unit})</text>`;
     s.innerHTML = o;
   }
-  MODS.push({
-    id: 'crestere', t: 'Creștere',
-    html: () => `<div class="mh"><h2>Creștere</h2><span class="sub">Măsurători, viteza de creștere și curbe de referință</span></div>
-<div class="calc"><div class="in"><h3>Adaugă o măsurătoare</h3><div class="grid" data-nokeep>
-<label class="f"><span class="l">Vârsta postnatală</span><span class="ib"><input id="c-d" inputmode="numeric" data-nokeep><span class="u">zile</span></span></label>
-<label class="f"><span class="l">Greutate</span><span class="ib"><input id="c-w" inputmode="decimal" data-nokeep><span class="u">g</span></span></label>
-<label class="f"><span class="l">Lungime</span><span class="ib"><input id="c-l" inputmode="decimal" data-nokeep><span class="u">cm</span></span></label>
-<label class="f"><span class="l">Perimetru cranian</span><span class="ib"><input id="c-hc" inputmode="decimal" data-nokeep><span class="u">cm</span></span></label>
-</div><div class="row" style="margin-top:12px"><button type="button" class="btn" id="c-add">Adaugă</button><span class="note" id="c-msg"></span></div>
-<div id="c-tbl" style="margin-top:16px"></div></div>
-<div class="out" id="c-out"></div></div>
-<div class="calc" style="grid-template-columns:minmax(0,1fr)"><div class="in"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3>Grafic</h3><div style="width:220px">${SEL('c-m', 'Parametru', [['weight', 'Greutate'], ['length', 'Lungime'], ['hc', 'Perimetru cranian']], 'weight')}</div></div>
-<div class="fig"><svg id="c-svg" role="img" aria-label="Graficul de creștere"></svg></div><p class="note" id="c-ref" style="margin-top:8px"></p></div></div>
-<div class="calc" style="grid-template-columns:minmax(0,1fr)"><details class="in"><summary class="sum">Date de referință pentru curbe (Fenton, INTERGROWTH-21st sau altele)</summary>
-<div style="display:grid;gap:10px;margin-top:10px"><p class="note">Datele LMS Fenton 2013/2025 sunt protejate prin licență și se obțin gratuit pentru uz într-un spital, la cerere, de la autoare (tfenton@ucalgary.ca). După ce le aveți, lipiți-le aici în format CSV, câte un rând pe vârstă: <code>sex, parametru, vârsta (săptămâni), L, M, S</code>. Exemplu: <code>M, weight, 30, 0.89, 1.39, 0.17</code>. Sex: M/F; parametru: weight, length sau hc; greutatea în kg sau în g. Datele rămân doar în acest browser.</p>
-<textarea id="c-lms" data-nokeep placeholder="sex, parametru, vârstă, L, M, S"></textarea>
-<div class="row"><input type="file" id="c-file" accept=".csv,.txt,.tsv" data-nokeep style="max-width:320px"><button type="button" class="btn sm" id="c-load">Încarcă datele</button><button type="button" class="ghost sm" id="c-clear">Șterge datele de referință</button><span class="note" id="c-lmsmsg"></span></div></div></details></div>`,
-    calc() {
-      if (!P.valid) { put('c-out', needPt()); put('c-tbl', ''); return; }
-      const cd = $('#c-d'); if (cd && !cd.value) cd.placeholder = String(P.pna);
-      const W = allWeights();
-      const rows = [...new Set([...MEAS.map(r => r.d), ...W.map(r => r.d)])].sort((a, b) => a - b).map(d => {
-        const m = MEAS.find(r => r.d === d) || {}, w = W.find(r => r.d === d); const i = W.indexOf(w);
-        const gv = w && i > 0 ? NC.gvExp(W[i - 1].w, w.w, w.d - W[i - 1].d) : NaN;
-        return { d, w: w ? w.w : NaN, birth: w && w.birth, l: m.l, hc: m.hc, gv, inMeas: MEAS.some(r => r.d === d) };
-      });
-      const zc = (m, x, d) => { const z = ok(x) ? zOf(m, x, pmaOf(d)) : null; return z ? ` <span class="note">P${fmtN(z.pc, 0)}</span>` : ''; };
-      put('c-tbl', rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Ziua</th><th>PMA</th><th class="n">Greutate</th><th class="n">g/kg/zi</th><th class="n">Lungime</th><th class="n">PC</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${r.d}${r.birth ? ' (naștere)' : ''}</td><td>${NC.wd(P.gaW * 7 + P.gaD + r.d).w}+${NC.wd(P.gaW * 7 + P.gaD + r.d).d}</td><td class="n">${ok(r.w) ? fmtN(r.w, 0) + ' g' + zc('weight', r.w, r.d) : ''}</td><td class="n">${ok(r.gv) ? fmtN(r.gv, 1) : ''}</td><td class="n">${ok(r.l) ? fmtN(r.l, 1) + zc('length', r.l, r.d) : ''}</td><td class="n">${ok(r.hc) ? fmtN(r.hc, 1) + zc('hc', r.hc, r.d) : ''}</td><td>${r.inMeas ? `<button type="button" class="ghost sm" data-del="${r.d}" aria-label="Șterge ziua ${r.d}">Șterge</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '');
-      let h = '';
-      const last = W[W.length - 1];
-      if (W.length >= 2) {
-        const ref = [...W].reverse().find(r => last.d - r.d >= 5) || W[0];
-        const gv = NC.gvExp(ref.w, last.w, last.d - ref.d);
-        h += `<div><span class="note">Viteza de creștere în greutate (ziua ${ref.d} → ${last.d})</span><div class="big">${fmtN(gv, 1)}<small>g/kg/zi</small></div></div>${chip(gv >= 15 ? 'ok' : gv >= 10 ? 'warn' : 'bad', gv >= 15 ? 'la țintă (≥15 g/kg/zi)' : 'sub ținta de 15–20 g/kg/zi')}`;
-        const reg = W.find(r => r.d > 0 && r.w >= P.bw);
-        h += `<dl class="kv"><dt>Greutatea la naștere</dt><dd>${reg ? 'recuperată în ziua ' + reg.d : 'nerecuperată încă'}</dd><dt>Scădere maximă</dt><dd>${fmtN(Math.min(0, ...W.map(r => (r.w - P.bw) / P.bw * 100)), 1)}%</dd></dl>`;
-      } else h += msg('info', 'Adăugați greutăți pentru a calcula viteza de creștere. Greutatea la naștere din fișa pacientului este inclusă automat.');
-      const LH = MEAS.filter(r => ok(r.l)), HH = MEAS.filter(r => ok(r.hc));
-      const wk = (A, k) => A.length >= 2 && A[A.length - 1].d > A[0].d ? (A[A.length - 1][k] - A[0][k]) / ((A[A.length - 1].d - A[0].d) / 7) : NaN;
-      const lv = wk(LH, 'l'), hv = wk(HH, 'hc');
-      if (ok(lv) || ok(hv)) h += `<dl class="kv">${ok(lv) ? `<dt>Lungime</dt><dd>${fmtN(lv, 2)} cm/săpt</dd>` : ''}${ok(hv) ? `<dt>Perimetru cranian</dt><dd>${fmtN(hv, 2)} cm/săpt</dd>` : ''}</dl><p class="note">Ținte orientative: lungime ≈ 1 cm/săpt; perimetru cranian ≈ 0,7–1 cm/săpt.</p>`;
-      h += '<p class="note">Viteza se calculează cu modelul exponențial (Patel 2005).</p>';
-      put('c-out', h);
-      put('c-ref', LMS && LMS.n ? `Curbe de referință încărcate: ${LMS.n} rânduri${LMS.name ? ' (' + esc(LMS.name) + ')' : ''}. Percentilele 3, 10, 50, 90, 97 pentru sexul ${P.sex === 'F' ? 'feminin' : 'masculin'}.` : 'Nu sunt încărcate curbe de referință: graficul arată doar măsurătorile. Vedeți secțiunea de mai jos.');
-      drawGrowth();
-    }
-  });
-
   /* ---------- Despre ---------- */
   MODS.push({
     id: 'despre', t: 'Despre',
     html: () => `<div class="mh"><h2>Despre aplicație</h2></div>
 <div class="calc" style="grid-template-columns:minmax(0,1fr)"><div class="in" style="display:grid;gap:12px;max-width:760px">
 <p>NeoBega este un instrument de calcul pentru personalul medical din terapia intensivă neonatală. Rezultatele sunt orientative: verificați fiecare doză cu protocolul secției și cu o sursă de referință actualizată, iar decizia clinică aparține medicului.</p>
-<p>Datele introduse (pacientul curent, măsurătorile, valorile salvate ale secției) rămân numai în acest browser, pe acest dispozitiv. Nu introduceți nume sau date de identificare ale pacienților.</p>
+<p>Datele introduse (pacientul curent și valorile salvate ale secției) rămân numai în acest browser, pe acest dispozitiv. Nu introduceți nume sau date de identificare ale pacienților.</p>
 <h3>Surse principale</h3>
 <ul class="lst">
 <li>ESPGHAN/ESPEN/ESPR/CSPEN 2018, ghidurile de nutriție parenterală pediatrică (Clin Nutr 2018;37): lichide și electroliți, carbohidrați, aminoacizi, lipide, Ca/P/Mg, energie.</li>
@@ -1440,7 +1392,6 @@ ${SEL('s-bpd', 'Suport respirator la 36 de săptămâni PMA', [['0', 'Fără sup
 <li>Thompson CM și colab. Acta Paediatr 1997 (scorul Thompson). Azzopardi D și colab. Studiul TOBY, NEJM 2009.</li>
 <li>Jensen EA și colab. Diagnosticul DBP. Am J Respir Crit Care Med 2019. Walsh MC, Kliegman RM. Stadializarea ECN, Pediatr Clin North Am 1986.</li>
 <li>Kempley ST și colab. Lungimea sondei endotraheale, Resuscitation 2008. Shukla H, Ferrara A. Catetere ombilicale, Am J Dis Child 1986.</li>
-<li>Patel AL și colab. Viteza de creștere, Pediatrics 2005;116:1466–73.</li>
 </ul>
 <div class="row"><button type="button" class="btn" id="x-install" hidden>Instalează ca aplicație pe acest calculator</button><button type="button" class="ghost" id="x-reset">Șterge toate datele salvate</button></div>
 </div></div>`,
@@ -1559,8 +1510,6 @@ ${F('p-pna', 'Vârsta postnatală', 'zile', 5, { hint: '0 = ziua nașterii' })}$
     if (e.target.id === 'c-file') { const f = e.target.files[0]; if (!f) return; f.text().then(txt => { $('#c-lms').value = txt; put('c-lmsmsg', `Fișier citit: ${esc(f.name)}. Apăsați „Încarcă datele”.`); }).catch(() => put('c-lmsmsg', 'Fișierul nu a putut fi citit.')); }
   });
   addEventListener('hashchange', route);
-  const ro = new ResizeObserver(() => { if (curMod === 'crestere') drawGrowth(); });
-  ro.observe($('#c-svg'));
 
   let installer = null;
   (async () => { try { if (!window.claude || !window.claude.use) return; const d = await window.claude.use('desktop'); if (d && d.install && await d.install.state() === 'available') { installer = d; $('#x-install').hidden = false; } } catch (e) { /* indisponibil */ } })();
