@@ -22,7 +22,7 @@ LAYOUT: patient card on top, module rail, inputs left and result right, stacked 
 --pri:light-dark(#0c6878,#62c7d6);--tint:light-dark(#edf5f6,#13252b);
 --good:light-dark(#1d7448,#62d29b);--warn:light-dark(#a24b07,#f2a660);--bad:light-dark(#c42d1a,#ff7b66);
 --goodBg:light-dark(#e6f4ec,#12291e);--warnBg:light-dark(#fdf0e4,#2b1f12);--badBg:light-dark(#fde9e6,#311714);
---iso-op:#73c2e6;--iso-bz:#f29a24;--iso-va:#c79ad9;--iso-ac:#8cc63f;--iso-no:light-dark(#c9d2d6,#3a484e)}
+--iso-op:#73c2e6;--iso-bz:#f29a24;--iso-va:#c79ad9;--iso-ac:#8cc63f;--iso-nm:#ff5a4f;--iso-ind:#ffd84a;--iso-no:light-dark(#c9d2d6,#3a484e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
@@ -144,6 +144,8 @@ tr.tot td{font-weight:600;border-bottom:0}
 .dbtn[data-iso=op]::before,.lab[data-iso=op]::before{background:var(--iso-op)}
 .dbtn[data-iso=bz]::before,.lab[data-iso=bz]::before{background:var(--iso-bz)}
 .dbtn[data-iso=va]::before,.lab[data-iso=va]::before{background:var(--iso-va)}
+.dbtn[data-iso=nm]::before,.lab[data-iso=nm]::before{background:var(--iso-nm)}
+.dbtn[data-iso=ind]::before,.lab[data-iso=ind]::before{background:var(--iso-ind)}
 .dbtn[data-iso=ac]::before,.lab[data-iso=ac]::before{background:var(--iso-ac)}
 .dbtn[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .lab{display:flex;gap:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
@@ -368,10 +370,20 @@ const NC = (() => {
     acv(p) { return p.pma < 30 ? { h: 12, why: 'PMA <30' } : { h: 8, why: 'PMA ≥30' }; },
     furo(p) { return p.pma < 31 ? { h: 24, why: 'PMA <31' } : { h: 12, why: 'PMA ≥31' }; },
     para(p) { return p.pma < 33 ? { h: 12, why: 'PMA 28–32', max: 22.5 } : p.pma <= 36 ? { h: 8, why: 'PMA 33–36', max: 40 } : { h: 6, why: 'PMA ≥37', max: 40 }; },
+    pip(p) { const r = RULES.std(p); return { h: r.h === 6 ? 8 : r.h, why: 'tabel PMA/PNA' }; },
+    metro(p) { return p.pma <= 25 ? { d: 7.5, h: 24, why: 'PMA ≤25' } : p.pma <= 27 ? { d: 10, h: 24, why: 'PMA 26–27' } : p.pma <= 33 ? { d: 7.5, h: 12, why: 'PMA 28–33' } : p.pma <= 40 ? { d: 7.5, h: 8, why: 'PMA 34–40' } : { d: 7.5, h: 6, why: 'PMA >40' }; },
+    linez(p) { return p.ga < 34 && p.pna < 7 ? { h: 12, why: 'VG <34, PNA <7 z' } : { h: 8, why: 'VG ≥34 sau PNA ≥7 z' }; },
+    cefepim(p) { return p.pna <= 28 ? { d: 30, h: 12, why: 'PNA ≤28 z' } : { d: 50, h: 12, why: 'PNA >28 z' }; },
+    pna7(p) { return p.pna < 7 ? { h: 12, why: 'PNA <7 z' } : { h: 8, why: 'PNA ≥7 z' }; },
+    indo(p) { return p.pna < 2 ? { d: 0.1, why: 'PNA <48 h la prima doză' } : p.pna <= 7 ? { d: 0.2, why: 'PNA 2–7 z la prima doză' } : { d: 0.25, why: 'PNA >7 z la prima doză' }; },
+    digo(p) { return p.pma <= 29 ? { d: 4, h: 24, why: 'PMA ≤29' } : p.pma <= 36 ? { d: 5, h: 24, why: 'PMA 30–36' } : p.pma <= 48 ? { d: 4, h: 12, why: 'PMA 37–48' } : { d: 5, h: 12, why: 'PMA ≥49' }; },
+    digoL(p) { return p.pma <= 29 ? { d: 15, why: 'PMA ≤29' } : p.pma <= 36 ? { d: 20, why: 'PMA 30–36' } : p.pma <= 48 ? { d: 30, why: 'PMA 37–48' } : { d: 40, why: 'PMA ≥49' }; },
+    sucr(p) { return p.ga < 32 ? { fixed: 0.1, why: 'VG <32 săpt' } : p.ga < 37 ? { fixed: 0.5, why: 'VG 32–36 săpt' } : { fixed: 1, why: 'la termen (1–2 ml)' }; },
     vitk(p) { return p.g >= 1500 ? { fixed: 1, why: '≥1500 g' } : p.g >= 1000 ? { fixed: 0.5, why: '1000–1499 g' } : { d: 0.3, why: '<1000 g: 0,3 mg/kg' }; }
   };
   function drugDose(reg, p) {
     const base = { d: reg.d, h: reg.h, txt: reg.ht, why: '' };
+    if (reg.f !== undefined) base.fixed = reg.f;
     if (reg.rule && RULES[reg.rule]) Object.assign(base, Object.fromEntries(Object.entries(RULES[reg.rule](p)).filter(([, v]) => v !== undefined)));
     return base;
   }
@@ -620,6 +632,132 @@ const INF = [
   { id: 'x2', n: 'Alt medicament (mcg/kg/h)', u: 'mcg/kg/h', b: 'mcg', def: 1, r: null, st: 1, su: 'mg/ml', stl: '', dl: '' },
   { id: 'x3', n: 'Alt medicament (mg/kg/h)', u: 'mg/kg/h', b: 'mg', def: 0.1, r: null, st: 10, su: 'mg/ml', stl: '', dl: '' }
 ];
+
+/* adăugate: antiinfecțioase */
+DRUGS.splice(DRUGS.findIndex(x => x.id === 'acv') + 1, 0,
+  { id: 'piptz', n: 'Piperacilină-tazobactam', c: 'ab', st: 200, stl: 'flacon 4 g/0,5 g + 20 ml ≈ 200 mg/ml piperacilină', fin: 50, dl: 'SF 0,9% sau G5%', adm: 'PEV în 30 min',
+    regs: [{ n: 'Sepsis', d: 100, rule: 'pip' }], note: 'Doza este exprimată ca piperacilină.', src: 'Neofax' },
+  { id: 'colis', n: 'Colistin (colistimetat)', c: 'ab', u: 'UI', st: 100000, stl: 'flacon 1 milion UI + 10 ml = 100.000 UI/ml', fin: 20000, dl: 'SF 0,9%', adm: 'PEV în 30 min',
+    regs: [{ n: 'Infecție cu Gram-negativi multirezistenți', d: 25000, r: [17000, 50000], h: 8 }], note: 'Uzual 50.000–75.000 UI/kg/zi în 3 prize (până la 150.000 UI/kg/zi). Monitorizați funcția renală.', src: 'BNFc; date neonatale limitate' },
+  { id: 'metro', n: 'Metronidazol', c: 'ab', st: 5, stl: 'soluție perfuzabilă 5 mg/ml', fin: null, adm: 'PEV în 60 min',
+    regs: [{ n: 'Încărcare', d: 15, ht: 'doză unică' }, { n: 'Întreținere', rule: 'metro', ht: 'începând după un interval de la încărcare' }], src: 'Neofax' },
+  { id: 'clinda', n: 'Clindamicină', c: 'ab', st: 150, stl: 'fiolă 600 mg/4 ml = 150 mg/ml', fin: 5, dl: 'SF 0,9% sau G5%', adm: 'PEV în 30 min',
+    regs: [{ n: 'Doză uzuală', d: 5, r: [5, 7.5], rule: 'std' }], src: 'Neofax (tabel PMA/PNA)' },
+  { id: 'teico', n: 'Teicoplanină', c: 'ab', st: 66.7, stl: 'flacon 200 mg + 3 ml ≈ 66,7 mg/ml', fin: null, adm: 'IV lent în 3–5 min sau PEV în 30 min',
+    regs: [{ n: 'Încărcare', d: 16, ht: 'doză unică' }, { n: 'Întreținere', d: 8, h: 24, ht: 'începând la 24 h după încărcare' }], src: 'RCP Targocid' },
+  { id: 'linez', n: 'Linezolid', c: 'ab', st: 2, stl: 'soluție perfuzabilă 2 mg/ml', fin: null, adm: 'PEV în 30–120 min',
+    regs: [{ n: 'Doză uzuală', d: 10, rule: 'linez' }], src: 'Neofax' },
+  { id: 'cefep', n: 'Cefepim', c: 'ab', st: 100, stl: 'flacon 1 g + 10 ml ≈ 100 mg/ml', fin: 40, dl: 'SF 0,9% sau G5%', adm: 'PEV în 30 min',
+    regs: [{ n: 'Sepsis', rule: 'cefepim' }, { n: 'Meningită sau Pseudomonas', d: 50, h: 12 }], src: 'Neofax' },
+  { id: 'ceftr', n: 'Ceftriaxonă', c: 'ab', st: 100, stl: 'flacon 1 g + 10 ml ≈ 100 mg/ml', fin: 40, dl: 'SF 0,9% sau G5%', adm: 'PEV în 30 min',
+    regs: [{ n: 'Sepsis', d: 50, h: 24 }, { n: 'Meningită: încărcare', d: 100, ht: 'doză unică' }, { n: 'Meningită: întreținere', d: 80, h: 24 }, { n: 'Oftalmie gonococică', d: 50, ht: 'doză unică IM/IV, max. 125 mg' }],
+    note: 'Contraindicată la prematuri, în hiperbilirubinemie și în aceeași zi cu calciu IV (precipită).', src: 'Neofax; AAP Red Book' },
+  { id: 'amcl', n: 'Amoxicilină-acid clavulanic IV', c: 'ab', st: 50, stl: 'flacon 600 mg + 10 ml ≈ 50 mg/ml', fin: null, adm: 'IV lent în 3–4 min sau PEV în 30 min',
+    regs: [{ n: 'Doză uzuală', d: 30, rule: 'pna7' }], note: 'Doza este exprimată ca amoxicilină + acid clavulanic (combinația).', src: 'BNFc' },
+  { id: 'penig', n: 'Penicilină G (benzilpenicilină)', c: 'ab', u: 'UI', st: 100000, stl: 'flacon 1 milion UI + 10 ml = 100.000 UI/ml', fin: 50000, dl: 'SF 0,9%', adm: 'IV lent sau PEV în 15–30 min',
+    regs: [{ n: 'Sifilis congenital', d: 50000, rule: 'pna7', ht: '10 zile' }], src: 'AAP Red Book; CDC' },
+  { id: 'azi', n: 'Azitromicină', c: 'ab', st: 100, stl: 'flacon 500 mg + 4,8 ml = 100 mg/ml', fin: 2, dl: 'SF 0,9% sau G5%', adm: 'PEV în 60 min (sau oral)',
+    regs: [{ n: 'Pertussis', d: 10, h: 24, ht: '5 zile' }, { n: 'Ureaplasma', d: 20, h: 24, ht: '3 zile' }], note: 'Risc de stenoză hipertrofică de pilor.', src: 'Neofax; AAP Red Book' },
+  { id: 'amfol', n: 'Amfotericină B lipozomală', c: 'ab', st: 4, stl: 'flacon 50 mg + 12 ml = 4 mg/ml', fin: 1, dl: 'numai G5%', adm: 'PEV în 2 h',
+    regs: [{ n: 'Candidoză invazivă', d: 5, r: [3, 5], h: 24 }], src: 'Neofax' },
+  { id: 'mica', n: 'Micafungin', c: 'ab', st: 10, stl: 'flacon 50 mg + 5 ml = 10 mg/ml', fin: 1, dl: 'SF 0,9% sau G5%', adm: 'PEV în 60 min',
+    regs: [{ n: 'Candidoză invazivă', d: 10, h: 24 }], src: 'Neofax' },
+  { id: 'gcv', n: 'Ganciclovir', c: 'ab', st: 50, stl: 'flacon 500 mg + 10 ml = 50 mg/ml', fin: 2, dl: 'SF 0,9%', adm: 'PEV în 60 min',
+    regs: [{ n: 'CMV congenital simptomatic', d: 6, h: 12, ht: 'până la trecerea pe valganciclovir oral' }], note: 'Hemoleucogramă săptămânal (neutropenie).', src: 'Kimberlin 2015; Neofax' },
+  { id: 'vgcv', n: 'Valganciclovir oral', c: 'ab', st: 50, stl: 'suspensie 50 mg/ml', fin: null, adm: 'oral',
+    regs: [{ n: 'CMV congenital simptomatic', d: 16, h: 12, ht: '6 luni' }], note: 'Hemoleucogramă periodic.', src: 'Kimberlin 2015' },
+  { id: 'nist', n: 'Nistatin oral', c: 'ab', u: 'UI', st: 100000, stl: 'suspensie 100.000 UI/ml', fin: null, adm: 'oral, în cavitatea bucală',
+    regs: [{ n: 'Profilaxie', f: 100000, h: 8, ht: '1 ml' }, { n: 'Candidoză orală', f: 100000, h: 6, ht: '1 ml (0,5 ml în fiecare parte a gurii)' }], src: 'Neofax' }
+);
+
+/* adăugate: altele */
+DRUGS.push(
+  { id: 'dart', n: 'Dexametazonă (schema DART)', c: 'other', st: 4, stl: 'fiolă 4 mg/ml', fin: 0.1, dl: 'SF 0,9%', adm: 'IV sau oral',
+    regs: [{ n: 'Zilele 1–3', d: 0.075, h: 12 }, { n: 'Zilele 4–6', d: 0.05, h: 12 }, { n: 'Zilele 7–8', d: 0.025, h: 12 }, { n: 'Zilele 9–10', d: 0.01, h: 12 }], note: 'Pentru prematuri ventilați, cu risc mare de DBP, de regulă după a doua săptămână de viață.', src: 'Doyle 2006 (DART)' },
+  { id: 'budes', n: 'Budesonid intratraheal (cu surfactant)', c: 'other', st: 0.25, stl: 'Pulmicort 0,5 mg/2 ml = 0,25 mg/ml', fin: null, adm: 'amestecat cu surfactantul, intratraheal',
+    regs: [{ n: 'Doză', d: 0.25, ht: 'cu fiecare doză de surfactant' }], note: 'Studiul PLUSS (2023) nu a arătat beneficiu; folosiți numai conform protocolului secției.', src: 'Yeh 2016; PLUSS 2023' },
+  { id: 'sild', n: 'Sildenafil oral', c: 'other', st: 2.5, stl: 'suspensie magistrală (verificați concentrația)', fin: null, adm: 'oral',
+    regs: [{ n: 'HTPP / HTP cronică', d: 0.5, r: [0.5, 2], h: 6, ht: 'se crește treptat până la 2 mg/kg/doză' }], note: 'IV: încărcare 0,4 mg/kg în 3 h, apoi 1,6 mg/kg/zi în perfuzie continuă (de calculat în Perfuzii continue).', src: 'Neofax' },
+  { id: 'indo', n: 'Indometacin (PCA)', c: 'other', st: 1, stl: 'flacon 1 mg + 1 ml = 1 mg/ml', fin: null, adm: 'PEV în 20–30 min',
+    regs: [{ n: 'Doza 1', d: 0.2, ht: 'apoi dozele 2 și 3' }, { n: 'Dozele 2 și 3', rule: 'indo', h: 12, ht: 'la 12–24 h, în funcție de diureză' }], note: 'Doza 2–3 depinde de vârsta la prima doză.', src: 'Neofax' },
+  { id: 'spiro', n: 'Spironolactonă', c: 'other', st: 5, stl: 'suspensie magistrală (verificați concentrația)', fin: null, adm: 'oral',
+    regs: [{ n: 'Doză uzuală', d: 1, r: [1, 3], h: 24 }], src: 'Neofax' },
+  { id: 'hctz', n: 'Hidroclorotiazidă', c: 'other', st: 5, stl: 'suspensie magistrală (verificați concentrația)', fin: null, adm: 'oral',
+    regs: [{ n: 'Doză uzuală', d: 1, r: [1, 2], h: 12 }], src: 'Neofax' },
+  { id: 'propr', n: 'Propranolol (hemangiom)', c: 'other', st: 3.75, stl: 'Hemangeol 3,75 mg/ml', fin: null, adm: 'oral, în timpul alimentației',
+    regs: [{ n: 'Start', d: 0.5, h: 12, ht: 'prima săptămână' }, { n: 'Săptămâna 2', d: 1, h: 12 }, { n: 'Doză țintă', d: 1.5, h: 12 }], note: 'De la vârsta corectată de 5 săptămâni. Monitorizați glicemia, FC și TA.', src: 'RCP Hemangeol' },
+  { id: 'adeno', n: 'Adenozină', c: 'other', st: 3, stl: 'fiolă 6 mg/2 ml = 3 mg/ml', fin: 0.3, dl: 'SF 0,9%', adm: 'IV rapid, cât mai aproape de cord, urmat imediat de flush cu SF',
+    regs: [{ n: 'Doza 1', d: 0.1, ht: 'TSV' }, { n: 'Doza 2', d: 0.2, ht: 'la 2 min dacă nu răspunde; max. 0,3 mg/kg' }], src: 'Neofax; ERC' },
+  { id: 'amio', n: 'Amiodaronă', c: 'other', st: 50, stl: 'fiolă 150 mg/3 ml = 50 mg/ml', fin: 1.5, dl: 'numai G5%', adm: 'PEV în 30–60 min; cale centrală de preferat',
+    regs: [{ n: 'Încărcare', d: 5, ht: 'doză unică; apoi perfuzie 5–15 mcg/kg/min' }], src: 'Neofax' },
+  { id: 'digo', n: 'Digoxin', c: 'other', u: 'mcg', st: 250, stl: 'fiolă 0,5 mg/2 ml = 250 mcg/ml', fin: 25, dl: 'SF 0,9%', adm: 'IV lent în 5–10 min',
+    regs: [{ n: 'Încărcare (doza totală)', rule: 'digoL', ht: 'jumătate inițial, apoi câte un sfert la 8–12 h' }, { n: 'Întreținere', rule: 'digo' }], note: 'Doze IV; oral ≈ +25%. ECG și potasemie înaintea dozelor.', src: 'Neofax' },
+  { id: 'levet', n: 'Levetiracetam', c: 'other', st: 100, stl: 'fiolă 500 mg/5 ml = 100 mg/ml', fin: 15, dl: 'SF 0,9%', adm: 'PEV în 15 min',
+    regs: [{ n: 'Încărcare', d: 40, r: [40, 60], ht: 'doză unică' }, { n: 'Întreținere', d: 10, r: [10, 30], h: 12 }], note: 'Dozele de întreținere variază între protocoale.', src: 'Neofax; Sharpe 2020 (NEOLEV2)' },
+  { id: 'fenit', n: 'Fenitoină', c: 'other', st: 50, stl: 'fiolă 250 mg/5 ml = 50 mg/ml', fin: 5, dl: 'numai SF 0,9%', adm: 'PEV lent, max. 1 mg/kg/min, cu monitorizare ECG',
+    regs: [{ n: 'Încărcare', d: 20, ht: 'doză unică' }, { n: 'Întreținere', d: 2.5, r: [2, 4], h: 12 }], note: 'Fosfenitoina se dozează în echivalenți de fenitoină (aceleași mg/kg).', src: 'Neofax' },
+  { id: 'lido', n: 'Lidocaină (convulsii refractare)', c: 'other', st: 20, stl: 'fiolă 2% = 20 mg/ml', fin: null, adm: 'IV în 10 min, apoi perfuzie',
+    regs: [{ n: 'Bolus', d: 2, ht: 'apoi 6 mg/kg/h 4 h, 4 mg/kg/h 12 h, 2 mg/kg/h 12 h' }], note: 'Nu se asociază cu fenitoina; contraindicată în cardiopatii congenitale. Doze reduse în hipotermie.', src: 'protocol olandez (van Rooij 2013)' },
+  { id: 'keta', n: 'Ketamină', c: 'other', iso: 'ind', st: 50, stl: 'fiolă 50 mg/ml', fin: 5, dl: 'SF 0,9%', adm: 'IV lent',
+    regs: [{ n: 'Sedare procedurală / intubație', d: 1, r: [0.5, 2], ht: 'doză unică' }], src: 'Neofax' },
+  { id: 'rocu', n: 'Rocuroniu', c: 'other', iso: 'nm', st: 10, stl: 'fiolă 10 mg/ml', fin: 1, dl: 'SF 0,9%', adm: 'IV rapid',
+    regs: [{ n: 'Intubație', d: 0.6, r: [0.5, 1.2], ht: 'doză unică' }], note: 'Numai cu posibilitate de ventilație asigurată.', src: 'Neofax' },
+  { id: 'vecu', n: 'Vecuroniu', c: 'other', iso: 'nm', st: 1, stl: 'flacon 10 mg + 10 ml = 1 mg/ml', fin: 0.1, dl: 'SF 0,9%', adm: 'IV rapid',
+    regs: [{ n: 'Doză uzuală', d: 0.1, r: [0.03, 0.15], ht: 'la 1–2 h, la nevoie' }], src: 'Neofax' },
+  { id: 'succ', n: 'Succinilcolină', c: 'other', iso: 'nm', st: 50, stl: 'verificați fiola (ex. 100 mg/2 ml)', fin: 5, dl: 'SF 0,9%', adm: 'IV rapid, după atropină',
+    regs: [{ n: 'Intubație', d: 2, ht: 'doză unică' }], note: 'Contraindicată în hiperkaliemie.', src: 'Neofax' },
+  { id: 'morfo', n: 'Morfină orală (abstinență)', c: 'other', iso: 'op', st: 2, stl: 'soluție orală 2 mg/ml', fin: 0.2, dl: 'apă sterilă', adm: 'oral',
+    regs: [{ n: 'Start', d: 0.05, r: [0.04, 0.2], h: 4, ht: 'se crește cu 0,04 mg/kg/doză până la control' }], src: 'AAP 2020; Neofax' },
+  { id: 'metad', n: 'Metadonă (abstinență)', c: 'other', iso: 'op', st: 1, stl: 'soluție orală 1 mg/ml', fin: 0.1, dl: 'apă sterilă', adm: 'oral',
+    regs: [{ n: 'Start', d: 0.05, r: [0.05, 0.1], h: 6, ht: 'apoi se rărește la 8–12 h' }], src: 'Neofax' },
+  { id: 'sucr', n: 'Sucroză 24% oral', c: 'other', u: 'ml', st: 1, stl: 'soluție 24%', fin: null, adm: 'oral, pe limbă, cu 2 min înaintea procedurii',
+    regs: [{ n: 'Analgezie procedurală', rule: 'sucr' }], src: 'Stevens 2016 (Cochrane)' },
+  { id: 'mgso4', n: 'Sulfat de magneziu', c: 'other', st: 250, stl: 'fiolă 25% = 250 mg/ml', fin: 50, dl: 'SF 0,9% sau G5%', adm: 'PEV în 2–4 h',
+    regs: [{ n: 'Hipomagneziemie', d: 50, r: [25, 50], h: 12, ht: '2–3 doze' }], note: '50 mg MgSO₄ ≈ 0,2 mmol Mg.', src: 'Neofax' },
+  { id: 'salb', n: 'Salbutamol IV (hiperkaliemie)', c: 'other', u: 'mcg', st: 500, stl: 'fiolă 0,5 mg/ml = 500 mcg/ml', fin: 5, dl: 'G5%', adm: 'IV în 5 min',
+    regs: [{ n: 'Hiperkaliemie', d: 4, ht: 'se poate repeta la 2 h' }], src: 'Neofax; BNFc' },
+  { id: 'insgl', n: 'Insulină + glucoză (hiperkaliemie)', c: 'other', u: 'U', st: 100, stl: 'insulină rapidă 100 U/ml', fin: 0.1, dl: 'SF 0,9%', adm: 'IV, împreună cu glucoză',
+    regs: [{ n: 'Bolus', d: 0.1, ht: 'cu glucoză 0,5 g/kg (5 ml/kg G10%), apoi perfuzie' }], note: 'Glicemie la 30–60 min.', src: 'Neofax' },
+  { id: 'gluca', n: 'Glucagon', c: 'other', st: 1, stl: 'flacon 1 mg + 1 ml = 1 mg/ml', fin: 0.1, dl: 'apă sterilă', adm: 'IV, IM sau SC',
+    regs: [{ n: 'Hipoglicemie', d: 0.02, r: [0.02, 0.2], ht: 'max. 1 mg; perfuzie 10–20 mcg/kg/h' }], src: 'Neofax' },
+  { id: 'diaz', n: 'Diazoxid', c: 'other', st: 50, stl: 'suspensie 50 mg/ml', fin: null, adm: 'oral',
+    regs: [{ n: 'Hiperinsulinism', d: 2.5, r: [1.7, 5], h: 8 }], note: 'Risc de retenție hidrică și HTP; se asociază frecvent cu un tiazidic.', src: 'Neofax' },
+  { id: 'hep', n: 'Heparină', c: 'other', u: 'UI', st: 5000, stl: 'flacon 5000 UI/ml', fin: 100, dl: 'SF 0,9%', adm: 'IV în 10 min',
+    regs: [{ n: 'Tromboză: încărcare', d: 75, ht: 'apoi 28 UI/kg/h (vezi Perfuzii continue)' }], note: 'Pentru menținerea liniilor: 0,5 UI/ml în soluția perfuzată. aPTT sau anti-Xa la 4 h.', src: 'CHEST 2012; Neofax' },
+  { id: 'enox', n: 'Enoxaparină', c: 'other', st: 100, stl: 'seringă 100 mg/ml', fin: 10, dl: 'apă sterilă', adm: 'SC',
+    regs: [{ n: 'Tratament', d: 1.5, r: [1.5, 2], h: 12, ht: 'ajustat după anti-Xa (0,5–1 UI/ml)' }, { n: 'Profilaxie', d: 0.75, h: 12 }], note: 'Prematurii pot necesita 2 mg/kg.', src: 'CHEST 2012' },
+  { id: 'tpa', n: 'Alteplază', c: 'other', st: 1, stl: 'flacon 50 mg + 50 ml = 1 mg/ml', fin: null, adm: 'vezi indicația',
+    regs: [{ n: 'Cateter obstruat', f: 0.5, ht: 'în volumul lumenului cateterului, 2 h, apoi aspirați' }, { n: 'Tromboză: doză mică', d: 0.03, r: [0.01, 0.06], ht: 'pe oră, în perfuzie continuă' }], note: 'Plasmă sau fibrinogen înainte; monitorizare hemoragică.', src: 'CHEST 2012' },
+  { id: 'ivig', n: 'Imunoglobulină IV', c: 'other', u: 'g', st: 0.1, stl: 'soluție 10% = 0,1 g/ml', fin: null, adm: 'PEV în 2–4 h',
+    regs: [{ n: 'Boală hemolitică / trombocitopenie aloimună', d: 1, r: [0.5, 1], ht: 'se poate repeta la 12–24 h' }], src: 'AAP 2022; Neofax' },
+  { id: 'alb', n: 'Albumină', c: 'other', u: 'g', st: 0.2, stl: '20% = 0,2 g/ml (5% = 0,05 g/ml)', fin: null, adm: 'PEV în 30–60 min',
+    regs: [{ n: 'Hipoalbuminemie / volum', d: 0.5, r: [0.5, 1] }], src: 'Neofax' },
+  { id: 'epo', n: 'Eritropoietină', c: 'other', u: 'UI', st: 2000, stl: 'verificați seringa (ex. 1000 UI/0,5 ml)', fin: null, adm: 'SC',
+    regs: [{ n: 'Anemia prematurității', d: 250, r: [200, 400], ht: '3 doze pe săptămână' }], note: 'Cu supliment de fier 4–6 mg/kg/zi.', src: 'Neofax' },
+  { id: 'fe', n: 'Fier oral', c: 'other', st: 10, stl: 'verificați preparatul (mg fier elemental/ml)', fin: null, adm: 'oral',
+    regs: [{ n: 'Profilaxie la prematuri', d: 2, r: [2, 4], h: 24, ht: 'de la 2–6 săptămâni' }], note: 'Doza este în fier elemental.', src: 'ESPGHAN 2022' },
+  { id: 'vitd', n: 'Vitamina D3', c: 'other', u: 'UI', st: 20000, stl: 'soluție 20.000 UI/ml (≈500 UI/picătură)', fin: null, adm: 'oral',
+    regs: [{ n: 'La termen', f: 400, h: 24 }, { n: 'Prematur', d: 400, r: [400, 700], h: 24, ht: 'max. 1000 UI/zi' }], src: 'ESPGHAN 2022' },
+  { id: 'vita', n: 'Vitamina A IM', c: 'other', u: 'UI', st: 50000, stl: 'verificați preparatul (ex. 50.000 UI/ml)', fin: null, adm: 'IM',
+    regs: [{ n: 'Prevenția DBP la ELBW', f: 5000, ht: '3 doze pe săptămână, 4 săptămâni' }], src: 'Tyson 1999' },
+  { id: 'omep', n: 'Omeprazol', c: 'other', st: 4, stl: 'flacon 40 mg + 10 ml = 4 mg/ml', fin: 0.4, dl: 'SF 0,9%', adm: 'IV lent sau oral',
+    regs: [{ n: 'Doză uzuală', d: 1, r: [0.5, 1.5], h: 24 }], note: 'Asociat cu risc crescut de infecții și ECUN la prematuri.', src: 'Neofax; BNFc' },
+  { id: 'famo', n: 'Famotidină', c: 'other', st: 10, stl: 'fiolă 10 mg/ml', fin: 1, dl: 'SF 0,9%', adm: 'IV lent sau oral',
+    regs: [{ n: 'Doză uzuală', d: 0.5, r: [0.25, 0.5], h: 24 }], src: 'Neofax' },
+  { id: 'udca', n: 'Acid ursodeoxicolic', c: 'other', st: 50, stl: 'suspensie 250 mg/5 ml = 50 mg/ml', fin: null, adm: 'oral',
+    regs: [{ n: 'Colestază', d: 10, r: [5, 10], h: 8 }], src: 'Neofax' },
+  { id: 'eryp', n: 'Eritromicină (prokinetic)', c: 'other', st: 40, stl: 'suspensie 200 mg/5 ml = 40 mg/ml', fin: null, adm: 'oral',
+    regs: [{ n: 'Intoleranță digestivă', d: 3, r: [3, 12.5], h: 6 }], note: 'Risc de stenoză hipertrofică de pilor; beneficiu incert.', src: 'Neofax' }
+);
+
+INF.splice(INF.findIndex(x => x.id === 'x1'), 0,
+  { id: 'vaso', n: 'Vasopresină', u: 'U/kg/h', b: 'U', def: 0.02, r: [0.01, 0.12], steps: [0.01, 0.02, 0.04, 0.08, 0.12], st: 20, su: 'U/ml', stl: 'fiolă 20 U/ml', dl: 'SF 0,9% sau G5%', iso: 'va', note: 'Date neonatale limitate; urmăriți natremia.' },
+  { id: 'dexm', n: 'Dexmedetomidină', u: 'mcg/kg/h', b: 'mcg', def: 0.2, r: [0.1, 0.5], steps: [0.1, 0.2, 0.3, 0.5], st: 100, su: 'mcg/ml', stl: 'fiolă 200 mcg/2 ml', dl: 'SF 0,9%', note: 'Bradicardie și hipotensiune; fără bolus la nou-născut.' },
+  { id: 'amio', n: 'Amiodaronă', u: 'mcg/kg/min', b: 'mcg', def: 7, r: [5, 15], steps: [5, 7, 10, 15], st: 50, su: 'mg/ml', stl: 'fiolă 150 mg/3 ml', dl: 'numai G5%' },
+  { id: 'lido', n: 'Lidocaină', u: 'mg/kg/h', b: 'mg', def: 6, r: [2, 6], steps: [2, 4, 6], st: 20, su: 'mg/ml', stl: 'fiolă 2% = 20 mg/ml', dl: 'G5%', note: '6 mg/kg/h 4 h, apoi 4 mg/kg/h 12 h, apoi 2 mg/kg/h 12 h.' },
+  { id: 'hep', n: 'Heparină', u: 'UI/kg/h', b: 'U', def: 28, r: [15, 35], steps: [15, 20, 28, 35], st: 5000, su: 'UI/ml', stl: 'flacon 5000 UI/ml', dl: 'SF 0,9%', note: 'Ajustați după aPTT sau anti-Xa (0,35–0,7 UI/ml).' },
+  { id: 'sildiv', n: 'Sildenafil IV', u: 'mg/kg/h', b: 'mg', def: 0.067, r: [0.067, 0.067], steps: [0.067], st: 0.8, su: 'mg/ml', stl: 'fiolă 10 mg/12,5 ml = 0,8 mg/ml', dl: 'G5% sau SF 0,9%', note: '1,6 mg/kg/zi; încărcare opțională 0,4 mg/kg în 3 h.' }
+);
 
 {
   const $ = (s, r = document) => r.querySelector(s);
