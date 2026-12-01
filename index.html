@@ -784,15 +784,15 @@ ${rows.length > 1 ? `<table><thead><tr><th>Linie</th><th class="n">Glucoză</th>
 <div class="calc"><div class="in">
 <div class="prep" style="margin-bottom:12px"><span id="n-rec" class="note"></span><div class="row"><button type="button" class="ghost sm" id="n-apply">Aplică necesarul recomandat</button></div></div>
 <div class="grp" style="margin-top:0"><h4>Lichide</h4><div class="grid">${F('n-fl', 'Lichide totale', 'ml/kg/zi', 140)}${F('n-ent', 'Aport enteral', 'ml/kg/zi', 0)}${F('n-oth', 'Alte perfuzii', 'ml/kg/zi', 0, { hint: 'medicamente, spălări' })}</div></div>
-<div class="grp"><h4>Macronutrienți</h4><div class="grid">${F('n-aa', 'Aminoacizi', 'g/kg/zi', 3.5)}${F('n-lip', 'Lipide', 'g/kg/zi', 3)}${F('n-gir', 'GIR', 'mg/kg/min', 8)}</div></div>
-<div class="grp"><h4>Electroliți și minerale</h4><div class="grid">${F('n-na', 'Na', 'mmol/kg', 3)}${F('n-k', 'K', 'mmol/kg', 2)}${F('n-ca', 'Ca', 'mmol/kg', 1.5)}${F('n-p', 'P', 'mmol/kg', 1.5)}${F('n-mg', 'Mg', 'mmol/kg', 0.2)}</div>
-${CHK('n-glyna', 'Scade din necesarul de Na sodiul adus de glicerofosfat', true)}</div>
+<div class="grp"><h4>Macronutrienți</h4><div class="grid">${F('n-aaml', '<span id="n-aa-lab">Aminoacizi 10%</span>', 'ml/kg/zi', 35, { hint: '<span id="n-aa-eq"></span>' })}${F('n-lip', 'Lipide', 'g/kg/zi', 3)}${F('n-gir', 'GIR', 'mg/kg/min', 8)}</div></div>
+<div class="grp"><h4>Electroliți (ml de soluție) și minerale</h4><div class="grid">${F('n-naml', '<span id="n-na-lab">NaCl 5,8%</span>', 'ml/kg/zi', 3, { hint: '<span id="n-na-eq"></span>' })}${F('n-kml', '<span id="n-k-lab">KCl 7,4%</span>', 'ml/kg/zi', 2, { hint: '<span id="n-k-eq"></span>' })}${F('n-caml', 'Gluconat de calciu 10%', 'ml/kg/zi', 6.7, { hint: '<span id="n-ca-eq"></span>' })}${F('n-p', 'P', 'mmol/kg', 1.5)}${F('n-mg', 'Mg', 'mmol/kg', 0.2)}</div>
+</div>
 <div class="grp"><h4>Vitamine și oligoelemente</h4><div class="grid">${F('n-sol', 'Soluvit N Infant', 'ml/kg', 1)}${F('n-vl', 'Vitalipid N Infant', 'ml/kg', 4, { hint: 'în seringa cu lipide; max. 10 ml/zi' })}${F('n-ped', 'Peditrace', 'ml/kg', 0)}</div></div>
 <details class="grp"><summary class="sum">Soluții, energie și setări</summary><div class="grid g2" style="margin-top:10px">
 ${F('n-aapct', 'Soluție de aminoacizi', '%', 10)}${F('n-aaosm', 'Osmolaritatea ei', 'mOsm/L', 885, { hint: 'Aminoven Infant 10%: 885; Primene 10%: 780' })}
 ${F('n-lippct', 'Emulsie lipidică', '%', 20)}${F('n-lipk', 'Energia emulsiei', 'kcal/ml', 2)}
-${SEL('n-nac', 'Sursa de Na', [['1.711', 'NaCl 10% (1,71 mmol/ml)'], ['1', 'NaCl 5,85% (1 mmol/ml)'], ['3.42', 'NaCl 20% (3,42 mmol/ml)']], '1.711')}
-${SEL('n-kc', 'Sursa de K', [['1', 'KCl 7,45% (1 mmol/ml)'], ['1.34', 'KCl 10% (1,34 mmol/ml)'], ['2', 'KCl 14,9% (2 mmol/ml)']], '1')}
+${SEL('n-nac', 'Sursa de Na', [['0.992', 'NaCl 5,8% (0,99 mmol/ml)'], ['1.711', 'NaCl 10% (1,71 mmol/ml)'], ['0.154', 'NaCl 0,9% (0,154 mmol/ml)']], '0.992')}
+${SEL('n-kc', 'Sursa de K', [['0.993', 'KCl 7,4% (0,99 mmol/ml)'], ['1.34', 'KCl 10% (1,34 mmol/ml)'], ['2', 'KCl 14,9% (2 mmol/ml)']], '0.993')}
 ${F('n-cac', 'Gluconat de Ca 10%', 'mmol Ca/ml', 0.225)}
 ${SEL('n-mgc', 'Sursa de Mg', [['1.014', 'MgSO₄ 25% (1,01 mmol/ml)'], ['0.406', 'MgSO₄ 10% (0,41 mmol/ml)'], ['2.03', 'MgSO₄ 50% (2,03 mmol/ml)']], '1.014')}
 ${F('n-pc', 'Glicerofosfat: P', 'mmol/ml', 1)}${F('n-pna', 'Glicerofosfat: Na', 'mmol/ml', 2)}
@@ -805,13 +805,18 @@ ${F('n-h', 'Durata pungii NP', 'ore', 24)}${F('n-lh', 'Durata lipidelor', 'ore',
     calc(t) {
       if (!P.valid) { put('n-out', needPt()); put('n-chk', ''); put('n-rec', ''); return; }
       const REC = NC.npRec(P.gaW, P.bw, P.pna), MAN = VALS['n-man'] || {};
-      if (t && has(REC, t.id)) { MAN[t.id] = true; VALS['n-man'] = MAN; saveVals(); }
-      for (const id of Object.keys(REC)) if (id.startsWith('n-') && !MAN[id]) { const e = $('#' + id); if (e && e !== document.activeElement) { e.value = String(REC[id]); VALS[id] = e.value; } }
+      const aaPct0 = g('n-aapct') || 10, naC0 = g('n-nac') || 0.992, kC0 = g('n-kc') || 0.993, caC0 = g('n-cac') || 0.225, r1 = x => String(Math.round(x * 10) / 10);
+      const RECF = { 'n-fl': REC['n-fl'], 'n-lip': REC['n-lip'], 'n-gir': REC['n-gir'], 'n-p': REC['n-p'], 'n-mg': REC['n-mg'], 'n-aaml': r1(REC['n-aa'] * 100 / aaPct0), 'n-naml': r1(REC['n-na'] / naC0), 'n-kml': r1(REC['n-k'] / kC0), 'n-caml': r1(REC['n-ca'] / caC0) };
+      if (t && has(RECF, t.id)) { MAN[t.id] = true; VALS['n-man'] = MAN; saveVals(); }
+      for (const id of Object.keys(RECF)) if (!MAN[id]) { const e = $('#' + id); if (e && e !== document.activeElement) { e.value = String(RECF[id]); VALS[id] = e.value; } }
       const nMan = Object.keys(MAN).filter(k => MAN[k]).length;
-      put('n-rec', `Necesar recomandat pentru ${NC.GROUP_TXT[REC.grp]}, ziua ${REC.day} de viață: lichide ${REC['n-fl']} ml/kg/zi, AA ${fmtN(REC['n-aa'], 1)}, lipide ${fmtN(REC['n-lip'], 1)} g/kg/zi, GIR ${REC['n-gir']}, Na ${fmtN(REC['n-na'], 1)}, K ${REC['n-k']}, Ca ${fmtN(REC['n-ca'], 2)}, P ${fmtN(REC['n-p'], 2)}, Mg ${fmtN(REC['n-mg'], 2)} mmol/kg/zi. Se completează automat${nMan ? `; ${nMan} ${nMan === 1 ? 'câmp modificat manual rămâne' : 'câmpuri modificate manual rămân'} neschimbate` : ''}.`);
+      put('n-rec', `Necesar recomandat pentru ${NC.GROUP_TXT[REC.grp]}, ziua ${REC.day} de viață: lichide ${REC['n-fl']} ml/kg/zi; aminoacizi ${fmtN(REC['n-aa'], 1)} g/kg/zi (${fmtN(+RECF['n-aaml'], 1)} ml/kg); lipide ${fmtN(REC['n-lip'], 1)} g/kg/zi; GIR ${REC['n-gir']}; Na ${fmtN(REC['n-na'], 1)} mmol/kg (${fmtN(+RECF['n-naml'], 1)} ml/kg); K ${REC['n-k']} mmol/kg (${fmtN(+RECF['n-kml'], 1)} ml/kg); Ca ${fmtN(REC['n-ca'], 2)} mmol/kg (${fmtN(+RECF['n-caml'], 1)} ml/kg); P ${fmtN(REC['n-p'], 2)}, Mg ${fmtN(REC['n-mg'], 2)} mmol/kg/zi. Se completează automat${nMan ? `; ${nMan} ${nMan === 1 ? 'câmp modificat manual rămâne' : 'câmpuri modificate manual rămân'} neschimbate` : ''}.`);
       const kg = P.kg;
-      const i = { kg, fluids: g('n-fl'), enteral: g('n-ent') || 0, other: g('n-oth') || 0, aa: g('n-aa') || 0, lip: g('n-lip') || 0, gir: g('n-gir') || 0, na: g('n-na') || 0, k: g('n-k') || 0, ca: g('n-ca') || 0, p: g('n-p') || 0, mg: g('n-mg') || 0, soluvit: g('n-sol') || 0, vitalipid: g('n-vl') || 0, peditrace: g('n-ped') || 0, glyNa: gc('n-glyna'), aaPct: g('n-aapct'), aaOsm: g('n-aaosm') || 0, lipPct: g('n-lippct'), lipKcalMl: g('n-lipk') || 0, naConc: g('n-nac'), kConc: g('n-kc'), caConc: g('n-cac'), mgConc: g('n-mgc'), pConc: g('n-pc'), pNa: g('n-pna') || 0, entKcal: g('n-entk') || 0, entProt: g('n-entp') || 0, gluKcal: g('n-gk') || 4, hours: g('n-h') || 24, lipHours: g('n-lh') || 24, overfill: g('n-of') || 0, stocks: stocksOf('n') };
+      const i = { kg, fluids: g('n-fl'), enteral: g('n-ent') || 0, other: g('n-oth') || 0, aa: (g('n-aaml') || 0) * (g('n-aapct') || 0) / 100, lip: g('n-lip') || 0, gir: g('n-gir') || 0, na: (g('n-naml') || 0) * (g('n-nac') || 0), k: (g('n-kml') || 0) * (g('n-kc') || 0), ca: (g('n-caml') || 0) * (g('n-cac') || 0), p: g('n-p') || 0, mg: g('n-mg') || 0, soluvit: g('n-sol') || 0, vitalipid: g('n-vl') || 0, peditrace: g('n-ped') || 0, glyNa: false, aaPct: g('n-aapct'), aaOsm: g('n-aaosm') || 0, lipPct: g('n-lippct'), lipKcalMl: g('n-lipk') || 0, naConc: g('n-nac'), kConc: g('n-kc'), caConc: g('n-cac'), mgConc: g('n-mgc'), pConc: g('n-pc'), pNa: g('n-pna') || 0, entKcal: g('n-entk') || 0, entProt: g('n-entp') || 0, gluKcal: g('n-gk') || 4, hours: g('n-h') || 24, lipHours: g('n-lh') || 24, overfill: g('n-of') || 0, stocks: stocksOf('n') };
       if (!ok(i.fluids) || !(i.aaPct > 0) || !(i.lipPct > 0) || !(i.naConc > 0) || !(i.kConc > 0) || !(i.caConc > 0) || !(i.mgConc > 0) || !(i.pConc > 0)) { put('n-out', msg('warn', 'Completați volumul de lichide și concentrațiile soluțiilor.')); return; }
+      const lab = id => $(id).selectedOptions[0].text.split(' (')[0];
+      put('n-aa-lab', `Aminoacizi ${fmtN(i.aaPct, 1)}%`); put('n-na-lab', lab('#n-nac')); put('n-k-lab', lab('#n-kc'));
+      put('n-aa-eq', `= ${fmtN(i.aa, 2)} g/kg/zi`); put('n-na-eq', `= ${fmtN(i.na, 2)} mmol Na/kg/zi`); put('n-k-eq', `= ${fmtN(i.k, 2)} mmol K/kg/zi`); put('n-ca-eq', `= ${fmtN(i.ca, 2)} mmol Ca/kg/zi`);
       const r = NC.np(i), pf = x => fml(x * r.prep);
       const ofTxt = i.overfill > 0;
       let h = r.err.map(e => msg('bad', e)).join('') + r.warn.map(e => msg('warn', e)).join('');
@@ -850,7 +855,7 @@ ${F('n-h', 'Durata pungii NP', 'ore', 24)}${F('n-lh', 'Durata lipidelor', 'ore',
         ['GIR', `${fmtN(i.gir, 1)} mg/kg/min`, `${GR.lo}–${GR.hi} (max. ${GR.max})`, i.gir > GR.max ? 'bad' : i.gir < GR.min ? 'warn' : inR(i.gir, GR.lo, GR.hi) ? 'ok' : 'info'],
         ['Aminoacizi', `${fmtN(i.aa, 1)} g/kg/zi`, AR.txt.split(': ')[1], i.aa < AR.lo ? 'warn' : i.aa > AR.hi ? 'warn' : 'ok'],
         ['Lipide', `${fmtN(i.lip, 1)} g/kg/zi`, 'max. 4 g/kg/zi', i.lip > 4 ? 'bad' : 'ok'],
-        ['Na', `${fmtN(i.na, 1)} mmol/kg/zi`, ER.na, 'info'],
+        ['Na', `${fmtN(i.na + i.p * i.pNa, 1)} mmol/kg/zi` + (i.p > 0 ? ` (din care ${fmtN(i.p * i.pNa, 1)} din glicerofosfat)` : ''), ER.na, 'info'],
         ['K', `${fmtN(i.k, 1)} mmol/kg/zi`, ER.k + (P.day <= 3 ? '; după instalarea diurezei' : ''), 'info'],
         ['Ca', `${fmtN(i.ca, 2)} mmol/kg/zi`, `${fmtN(MR.ca[0], 1)}–${fmtN(MR.ca[1], 1)}`, inR(i.ca, MR.ca[0], MR.ca[1]) ? 'ok' : 'warn'],
         ['P', `${fmtN(i.p, 2)} mmol/kg/zi`, `${fmtN(MR.p[0], 1)}–${fmtN(MR.p[1], 1)}`, inR(i.p, MR.p[0], MR.p[1]) ? 'ok' : 'warn'],
