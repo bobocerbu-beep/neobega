@@ -809,7 +809,7 @@ const SECTIE = {
   furo: { ps: '24 h la temperatura camerei' },
   fent: { fin: 5, stl: '50 mcg/ml; diluție 1 ml + 9 ml SF 0,9% = 5 mcg/ml', ps: '24 h la frigider' },
   pheno: { ps: '24 h la frigider' },
-  genta: { fin: 10, stl: 'fiolă 40 mg/1 ml + 3 ml SF sau 80 mg/2 ml + 6 ml SF 0,9% = 10 mg/ml', ps: '24 h la frigider' },
+  genta: { st: 10, fin: null, stl: 'fiolă 40 mg/1 ml + 3 ml SF 0,9% = 10 mg/ml', ps: '24 h la frigider' },
   hep: { fin: 50, stl: 'Dil I: 1 ml + 9 ml SF = 500 UI/ml; Dil II: 1 ml din Dil I + 9 ml SF = 50 UI/ml', ps: '—' },
   insgl: { fin: 0.1, stl: 'Humulin 100 UI/ml → Dil I 10 UI/ml → Dil II 1 UI/ml → Dil III 0,1 UI/ml (câte 1 ml + 9 ml SF)', ps: 'flaconul: 28 de zile la frigider' },
   hc: { fin: 5, stl: 'HSH: flacon 100 mg / 2 ml + 18 ml SF 0,9% = 5 mg/ml', ps: '—' },
@@ -1195,7 +1195,7 @@ ${D.note ? `<p class="note">${D.note}</p>` : ''}
 <span class="note">Administrați</span><div class="big">${fml(va)}<small>ml din soluția diluată</small></div><span class="note">echivalent cu ${fml(vs)} ml soluție stoc nediluată</span>`;
     } else {
       p = `<span class="note">Flacon</span><div class="pstep">${D.stl}</div>
-<span class="note">Administrați nediluat</span><div class="big">${fml(vs)}<small>ml (${fmtN(st, 3)} ${u}/ml)</small></div>`;
+<span class="note">Administrați din flacon</span><div class="big">${fml(vs)}<small>ml (${fmtN(st, 3)} ${u}/ml)</small></div>`;
       if (ok(fin) && fin >= st) p += msg('warn', 'Concentrația finală trebuie să fie mai mică decât cea a soluției stoc.');
       if (vs < 0.1) p += msg('warn', 'Volum sub 0,1 ml: diluați pentru o măsurare precisă.');
     }
