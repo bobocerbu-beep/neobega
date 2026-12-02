@@ -390,7 +390,7 @@ const NC = (() => {
     acv(p) { return p.pma < 34 ? { h: 12, why: 'PMA <34 (doză FDA)' } : { h: 8, why: 'PMA ≥34 (doză FDA)' }; },
     furo(p) { return p.ga < 37 ? { h: 24, why: 'prematur' } : { h: 12, why: 'la termen' }; },
     paraPO(p) { return p.pma < 32 ? { h: 12, why: 'PMA <32' } : p.ga < 37 ? { h: 8, why: 'prematur, PMA ≥32' } : { h: 6, why: 'la termen' }; },
-    paraIV(p) { return p.ga >= 32 ? { d: 12.5, h: 6, max: 50, why: 'VG ≥32 săpt' } : { d: 12.5, h: 6, max: 50, why: 'atenție: NeoFax dă doza IV numai pentru VG ≥32 săpt' }; },
+    paraIV(p) { return p.ga >= 32 ? { d: 12.5, h: 6, max: 50, why: 'VG ≥32 săpt (NeoFax)' } : { d: 7.5, h: 6, max: 30, why: 'VG <32 săpt: NeoFax nu dă doză IV; 7,5 mg/kg la 6 h, max. 30 mg/kg/zi (ANMF/LHSC)' }; },
     pip7(p) { return p.pna <= 7 ? { h: 12, why: 'PNA ≤7 z' } : { h: 8, why: 'PNA ≥8 z' }; },
     pna7(p) { return p.pna < 7 ? { h: 12, why: 'primele 7 zile de viață' } : { h: 8, why: 'după 7 zile' }; },
     pgMen(p) { return p.pna <= 7 ? { d: 150000, h: 8, why: 'PNA ≤7 z' } : { d: 125000, h: 6, why: 'PNA ≥8 z' }; },
@@ -619,7 +619,7 @@ const DRUGS = [
     regs: [{ n: 'Infecții cu Gram-negativi', d: 2.5, r: [0.6, 2.5], h: 12, ht: '2,5–5 mg/kg/zi în 2–4 prize; max. 5 mg/kg/zi' }],
     note: 'Doza este în mg colistin bază (1 mg ≈ 30.000 UI). 5 mg/kg/zi poate fi insuficient.', src: NF },
   { id: 'penig', n: 'Penicilină G cristalină', c: 'ab', u: 'UI', st: 100000, stl: 'flacon 1 milion UI + 10 ml = 100.000 UI/ml', fin: 50000, dl: 'SF 0,9%', adm: 'PEV în 15 min (30 min în meningită)',
-    regs: [{ n: 'Sifilis congenital', d: 50000, rule: 'pna7', ht: '10 zile' }, { n: 'Bacteriemie SGB', d: 50000, rule: 'pip7', ht: '10 zile' }, { n: 'Meningită SGB', rule: 'pgMen', ht: '14 zile' }],
+    regs: [{ n: 'Sifilis congenital', d: 50000, rule: 'pip7', ht: '10 zile' }, { n: 'Bacteriemie SGB', d: 50000, rule: 'pip7', ht: '10 zile' }, { n: 'Meningită SGB', rule: 'pgMen', ht: '14 zile' }],
     note: 'Numai penicilina G cristalină (apoasă) se administrează IV.', src: NF },
   { id: 'azi', n: 'Azitromicină', c: 'ab', st: 100, stl: 'flacon 500 mg + 4,8 ml = 100 mg/ml (oral: suspensie 40 mg/ml)', fin: 2, dl: 'SF 0,9% sau G5%', adm: 'IV: 2 mg/ml în 1 h (1 mg/ml în 3 h); pertussis și Chlamydia: oral',
     regs: [{ n: 'Pertussis (oral)', d: 10, h: 24, ht: '5 zile; doza IV nu este cunoscută' }, { n: 'Oftalmie cu Chlamydia (oral)', d: 20, h: 24, ht: '3 zile' }, { n: 'Ureaplasma (VG 24–28 săpt, IV)', d: 20, h: 24, ht: '3 zile' }],
@@ -654,7 +654,7 @@ const DRUGS = [
     regs: [{ n: 'Doză', d: 100, ht: '4 ml/kg; max. 4 doze în 48 h, nu mai des de 6 h' }], src: NF },
 
   /* ---------- Cardiovascular și renal ---------- */
-  { id: 'ibu', n: 'Ibuprofen IV (PCA)', c: 'cv', st: 5, stl: '5 mg/ml (Pedea)', fin: 4, dl: 'SF 0,9% sau G5%', adm: 'PEV în 15 min, max. 4 mg/ml',
+  { id: 'ibu', n: 'Ibuprofen IV (PCA)', c: 'cv', st: 5, stl: '5 mg/ml (Pedea)', fin: 4, dl: 'SF 0,9% sau G5%', adm: 'PEV în 15 min; Pedea 5 mg/ml se poate administra nediluat',
     regs: [{ n: 'Cură standard: doza 1', d: 10, ht: 'apoi 5 mg/kg la 24 h și la 48 h' }, { n: 'Cură standard: dozele 2 și 3', d: 5, h: 24 }, { n: 'Doze mari (oral): doza 1', d: 20, r: [15, 20], ht: 'apoi 7,5–10 mg/kg/zi, 3 doze în total' }, { n: 'Doze mari (oral): dozele 2 și 3', d: 10, r: [7.5, 10], h: 24 }],
     note: 'Contraindicat în hemoragie activă, trombocitopenie severă, insuficiență renală, ECUN suspectată.', src: NF },
   { id: 'furo', n: 'Furosemid', c: 'cv', st: 10, stl: 'fiolă 20 mg/2 ml', fin: 2, dl: 'SF 0,9%', adm: 'PEV în 15–30 min, 2–10 mg/ml',
@@ -853,7 +853,7 @@ DRUGS.splice(DRUGS.findIndex(x => x.id === 'teico'), 0,
   { id: 'cefur', n: 'Cefuroxim (Zinacef)', c: 'ab', st: 40, stl: 'flacon 250 mg + 6 ml apă distilată ≈ 40 mg/ml (IM: + 1 ml)', ps: '18 h la temperatura camerei, 7 zile la frigider', fin: null, adm: 'IV lent în 3–5 min sau PEV în 30 min',
     regs: [{ n: 'Doză uzuală', d: 25, rule: 'cefurox' }, { n: 'Infecții severe', d: 50, rule: 'cefurox' }], note: 'Nu există în NeoFax.', src: 'BNFc' },
   { id: 'netil', n: 'Netilmicină', c: 'ab', st: 15, stl: 'fiolă 150 mg / 1,5 ml + 8,5 ml SF 0,9% = 15 mg/ml', ps: '72 h la frigider', fin: null, adm: 'PEV în 30 min, separat de peniciline',
-    regs: [{ n: 'Dozare standard', rule: 'genta' }], note: 'Același tabel PMA/PNA ca gentamicina.', src: NF },
+    regs: [{ n: 'Dozare standard', rule: 'genta' }], note: 'Nu există în NeoFax: se folosește tabelul PMA/PNA al gentamicinei. Verificați cu protocolul secției.', src: 'adaptat după gentamicină' },
   { id: 'imip', n: 'Imipenem-cilastatin (Tienam)', c: 'ab', st: 50, stl: 'flacon 500 mg + 10 ml SF 0,9% = 50 mg/ml', ps: '24 h la frigider', fin: 5, dl: 'SF 0,9%', adm: 'PEV în 20–30 min, max. 5 mg/ml',
     regs: [{ n: 'Doză uzuală', rule: 'imip' }], note: 'Risc de convulsii; în meningită se preferă meropenem.', src: NF },
   { id: 'zavi', n: 'Ceftazidim-avibactam (Zavicefta)', c: 'ab', st: 167, stl: 'Dil I: flacon 2 g + 10 ml SF ≈ 167 mg/ml ceftazidim; Dil II: 1 ml + 9 ml SF ≈ 16,7 mg/ml', ps: '24 h la frigider', fin: 16.7, dl: 'SF 0,9%', adm: 'PEV în 2 h',
@@ -892,6 +892,22 @@ for (const x of INF) x.nf = !['vaso', 'dexm', 'x1', 'x2', 'x3'].includes(x.id);
 DRUGS.find(x => x.id === 'caspo').st = 0.5;
 DRUGS.find(x => x.id === 'zavi').st = 16.7;
 for (const d of DRUGS) d.fin = null;
+// Concentrația maximă la administrare (din „Administrare”): aplicația avertizează dacă soluția din flacon e mai concentrată.
+DRUGS.find(x => x.id === 'amika').mx = 10;
+DRUGS.find(x => x.id === 'vanco').mx = 5;
+DRUGS.find(x => x.id === 'ceftr').mx = 40;
+DRUGS.find(x => x.id === 'mero').mx = 20;
+DRUGS.find(x => x.id === 'azi').mx = 2;
+DRUGS.find(x => x.id === 'amfol').mx = 2;
+DRUGS.find(x => x.id === 'mica').mx = 1.5;
+DRUGS.find(x => x.id === 'acv').mx = 7;
+DRUGS.find(x => x.id === 'gcv').mx = 10;
+DRUGS.find(x => x.id === 'morf').mx = 0.5;
+DRUGS.find(x => x.id === 'caglu').mx = 50;
+DRUGS.find(x => x.id === 'levet').mx = 15;
+DRUGS.find(x => x.id === 'mgso4').mx = 200;
+DRUGS.find(x => x.id === 'imip').mx = 5;
+DRUGS.find(x => x.id === 'metoc').mx = 0.2;
 
 {
   const $ = (s, r = document) => r.querySelector(s);
@@ -1201,7 +1217,8 @@ ${D.note ? `<p class="note">${D.note}</p>` : ''}
       p = `<span class="note">Flacon</span><div class="pstep">${D.stl}</div>
 <span class="note">Administrați</span><div class="big">${fml(vs)}<small>ml (${fmtN(st, 3)} ${u}/ml)</small></div>`;
       if (ok(fin) && fin >= st) p += msg('warn', 'Concentrația finală trebuie să fie mai mică decât cea a soluției stoc.');
-      if (vs < 0.1) p += msg('warn', 'Volum sub 0,1 ml: diluați pentru o măsurare precisă.');
+      if (vs < 0.1) { const k = vs * 10 >= 0.1 ? 10 : 100; p += msg('warn', `Volum sub 0,1 ml, greu de măsurat. ${k === 10 ? 'Diluați 1 ml + 9 ml SF 0,9%' : 'Diluați de două ori câte 1 ml + 9 ml SF 0,9%'} (= ${fmtN(st / k, 3)} ${u}/ml) și administrați ${fml(vs * k)} ml.`); }
+      if (D.mx && st > D.mx + 1e-9 && vs >= 0.1) p += msg('warn', `Se administrează diluat, la max. ${fmtN(D.mx, 3)} ${u}/ml (vezi „Administrare”): cei ${fml(vs)} ml se completează până la minimum ${fml(total / D.mx)} ml.`);
     }
     put('d-prep', p);
   }
