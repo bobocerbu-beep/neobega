@@ -803,19 +803,19 @@ const SECTIE = {
   colis: { st: 3.3, stl: '500.000 UI + 5 ml sau 1.000.000 UI + 10 ml SF 0,9% = 100.000 UI/ml ≈ 3,3 mg colistin bază/ml', ps: 'nu se păstrează' },
   clinda: { st: 30, stl: 'fiolă 300 mg / 2 ml + 8 ml SF 0,9% = 30 mg/ml', ps: '24 h la temperatura camerei' },
   ceftaz: { st: 100, stl: 'flacon 1 g + 10 ml SF 0,9% = 100 mg/ml', ps: '12 h la temperatura camerei, 72 h la frigider' },
-  dart: { st: 1, fin: 0.1, stl: 'Dil I: 8 mg / 2 ml + 6 ml SF 0,9% = 1 mg/ml; Dil II: 1 ml din Dil I + 9 ml SF = 0,1 mg/ml', ps: '24 h la frigider' },
+  dart: { st: 0.1, stl: 'Dil I: 8 mg / 2 ml + 6 ml SF 0,9% = 1 mg/ml; Dil II: 1 ml din Dil I + 9 ml SF = 0,1 mg/ml', ps: '24 h la frigider' },
   caglu: { ps: 'nu se păstrează' },
   fluco: { ps: '24 h la frigider' },
   furo: { ps: '24 h la temperatura camerei' },
-  fent: { fin: 5, stl: '50 mcg/ml; diluție 1 ml + 9 ml SF 0,9% = 5 mcg/ml', ps: '24 h la frigider' },
+  fent: { st: 5, stl: '50 mcg/ml; diluție 1 ml + 9 ml SF 0,9% = 5 mcg/ml', ps: '24 h la frigider' },
   pheno: { ps: '24 h la frigider' },
   genta: { st: 10, fin: null, stl: 'fiolă 40 mg/1 ml + 3 ml SF 0,9% = 10 mg/ml', ps: '24 h la frigider' },
-  hep: { fin: 50, stl: 'Dil I: 1 ml + 9 ml SF = 500 UI/ml; Dil II: 1 ml din Dil I + 9 ml SF = 50 UI/ml', ps: '—' },
-  insgl: { fin: 0.1, stl: 'Humulin 100 UI/ml → Dil I 10 UI/ml → Dil II 1 UI/ml → Dil III 0,1 UI/ml (câte 1 ml + 9 ml SF)', ps: 'flaconul: 28 de zile la frigider' },
-  hc: { fin: 5, stl: 'HSH: flacon 100 mg / 2 ml + 18 ml SF 0,9% = 5 mg/ml', ps: '—' },
+  hep: { st: 50, stl: 'Dil I: 1 ml + 9 ml SF = 500 UI/ml; Dil II: 1 ml din Dil I + 9 ml SF = 50 UI/ml', ps: '—' },
+  insgl: { st: 0.1, stl: 'Humulin 100 UI/ml → Dil I 10 UI/ml → Dil II 1 UI/ml → Dil III 0,1 UI/ml (câte 1 ml + 9 ml SF)', ps: 'flaconul: 28 de zile la frigider' },
+  hc: { st: 5, stl: 'HSH: flacon 100 mg / 2 ml + 18 ml SF 0,9% = 5 mg/ml', ps: '—' },
   linez: { ps: '7 zile la frigider' },
   mero: { st: 50, stl: 'Meronem: flacon 0,5 g + 10 ml SF 0,9% = 50 mg/ml', ps: '48 h la frigider' },
-  mida: { fin: 1, stl: 'fiolă 5 mg/ml + 4 ml SF 0,9% = 1 mg/ml', ps: '24 h la frigider' },
+  mida: { st: 1, stl: 'fiolă 5 mg/ml + 4 ml SF 0,9% = 1 mg/ml', ps: '24 h la frigider' },
   metro: { ps: 'nu se păstrează' },
   penig: { st: 100000, stl: 'flacon 400.000 UI + 4 ml SF 0,9% = 100.000 UI/ml', ps: '72 h la frigider' },
   piptz: { st: 200, stl: 'flacon 4 g + 20 ml SF 0,9% ≈ 200 mg/ml piperacilină', ps: '48 h la frigider, 24 h la temperatura camerei' },
@@ -882,6 +882,10 @@ DRUGS.find(x => x.id === 'genta').regs[1].nf = false;
 DRUGS.find(x => x.id === 'vita').regs[0].nf = true;
 DRUGS.find(x => x.id === 'panto').regs[1].nf = false;
 for (const x of INF) x.nf = !['vaso', 'dexm', 'x1', 'x2', 'x3'].includes(x.id);
+// Fără diluții suplimentare față de fișa secției: se administrează din soluția preparată ca în „Flacon”.
+DRUGS.find(x => x.id === 'caspo').st = 0.5;
+DRUGS.find(x => x.id === 'zavi').st = 16.7;
+for (const d of DRUGS) d.fin = null;
 
 {
   const $ = (s, r = document) => r.querySelector(s);
@@ -1195,7 +1199,7 @@ ${D.note ? `<p class="note">${D.note}</p>` : ''}
 <span class="note">Administrați</span><div class="big">${fml(va)}<small>ml din soluția diluată</small></div><span class="note">echivalent cu ${fml(vs)} ml soluție stoc nediluată</span>`;
     } else {
       p = `<span class="note">Flacon</span><div class="pstep">${D.stl}</div>
-<span class="note">Administrați din flacon</span><div class="big">${fml(vs)}<small>ml (${fmtN(st, 3)} ${u}/ml)</small></div>`;
+<span class="note">Administrați</span><div class="big">${fml(vs)}<small>ml (${fmtN(st, 3)} ${u}/ml)</small></div>`;
       if (ok(fin) && fin >= st) p += msg('warn', 'Concentrația finală trebuie să fie mai mică decât cea a soluției stoc.');
       if (vs < 0.1) p += msg('warn', 'Volum sub 0,1 ml: diluați pentru o măsurare precisă.');
     }
