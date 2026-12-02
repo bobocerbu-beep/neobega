@@ -182,6 +182,8 @@ tr.tot td{font-weight:600;border-bottom:0}
 .dlg.on{display:flex}
 .dlg>div{background:var(--bg);border-radius:12px;padding:20px;max-width:420px;display:grid;gap:16px}
 
+.nfd{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;margin-right:2px;vertical-align:baseline}.nfd.nf{background:var(--good)}.nfd.alt{background:#f08a24}.nfd.mix{background:linear-gradient(90deg,var(--good) 50%,#f08a24 50%)}
+.chip.warn{background:#fdebd6;color:#a14d00}
 summary.sum{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px}
 .pt .f .h{color:var(--bandMut)}
 code{font-size:13px;background:var(--tint);padding:1px 5px;border-radius:4px}
@@ -395,6 +397,10 @@ const NC = (() => {
     sucr(p) { return p.ga < 37 ? { fixed: 0.5, why: 'prematur: 0,5–1 ml' } : { fixed: 2, why: 'la termen: 2 ml' }; },
     enox(p) { return p.ga < 37 ? { d: 2, h: 12, why: 'prematur' } : { d: 1.7, h: 12, why: 'la termen' }; },
     vitd(p) { return p.g < 2000 ? { fixed: 200, why: '<2000 g: 200–400 UI/zi; 400 UI de la ~1500 g cu alimentație enterală completă' } : { fixed: 400, why: '≥2000 g' }; },
+    cefurox(p) { return p.pna < 7 ? { h: 12, why: 'PNA <7 z' } : p.pna < 21 ? { h: 8, why: 'PNA 7–20 z' } : { h: 6, why: 'PNA ≥21 z' }; },
+    caspo(p) { const bsa = 0.05 * p.g / 1000 + 0.05; return { fixed: Math.round(25 * bsa * 100) / 100, h: 24, why: `25 mg/m², SC estimată ${bsa.toFixed(3).replace('.', ',')} m²` }; },
+    imip(p) { if (p.g <= 2000) return p.pna <= 7 ? { d: 20, h: 12, why: '≤2 kg, ≤1 săptămână' } : { d: 25, h: 12, why: '≤2 kg, >1 săptămână' }; return p.pna < 7 ? { d: 25, h: 12, why: '>2 kg, <1 săptămână' } : { d: 25, h: 8, why: '>2 kg, 1–4 săptămâni' }; },
+    zavi(p) { return p.pna < 28 ? { d: 16, h: 8, why: 'PNA <28 z (20 mg/kg combinație)' } : { d: 24, h: 8, why: 'PNA ≥28 z (30 mg/kg combinație)' }; },
     vitk(p) { return p.g > 1500 ? { fixed: 1, why: '>1500 g' } : { d: 0.5, why: '≤1500 g: 0,3–0,5 mg/kg' }; }
   };
   function drugDose(reg, p) {
@@ -786,6 +792,95 @@ const INF = [
   { id: 'x3', n: 'Alt medicament (mg/kg/h)', u: 'mg/kg/h', b: 'mg', def: 0.1, r: null, st: 10, su: 'mg/ml', stl: '', dl: '' }
 ];
 
+/* Diluțiile și păstrarea folosite în secție (lista afișată în secție) */
+const SECTIE = {
+  ampi: { st: 100, stl: 'flacon 250 mg / 2,5 ml SF 0,9% = 100 mg/ml', ps: 'nu se păstrează' },
+  amika: { st: 100, stl: 'flacon 500 mg / 2 ml + 3 ml SF 0,9% = 100 mg/ml', ps: '24 h la temperatura camerei' },
+  amcl: { st: 100, stl: 'Augmentin: flacon 600 mg + 6 ml SF 0,9% sau apă distilată ≈ 100 mg/ml', ps: '8 h la frigider' },
+  ceftr: { st: 100, stl: 'Cefort/ceftriaxonă: 250 mg + 2,5 ml SF sau 1 g + 10 ml SF 0,9% = 100 mg/ml', ps: '72 h la frigider (Cefort: nu se păstrează)' },
+  colis: { st: 3.3, stl: '500.000 UI + 5 ml sau 1.000.000 UI + 10 ml SF 0,9% = 100.000 UI/ml ≈ 3,3 mg colistin bază/ml', ps: 'nu se păstrează' },
+  clinda: { st: 30, stl: 'fiolă 300 mg / 2 ml + 8 ml SF 0,9% = 30 mg/ml', ps: '24 h la temperatura camerei' },
+  ceftaz: { st: 100, stl: 'flacon 1 g + 10 ml SF 0,9% = 100 mg/ml', ps: '12 h la temperatura camerei, 72 h la frigider' },
+  dart: { st: 1, fin: 0.1, stl: 'Dil I: 8 mg / 2 ml + 6 ml SF 0,9% = 1 mg/ml; Dil II: 1 ml din Dil I + 9 ml SF = 0,1 mg/ml', ps: '24 h la frigider' },
+  caglu: { ps: 'nu se păstrează' },
+  fluco: { ps: '24 h la frigider' },
+  furo: { ps: '24 h la temperatura camerei' },
+  fent: { fin: 5, stl: '50 mcg/ml; diluție 1 ml + 9 ml SF 0,9% = 5 mcg/ml', ps: '24 h la frigider' },
+  pheno: { ps: '24 h la frigider' },
+  genta: { fin: 10, stl: 'fiolă 40 mg/1 ml + 3 ml SF sau 80 mg/2 ml + 6 ml SF 0,9% = 10 mg/ml', ps: '24 h la frigider' },
+  hep: { fin: 50, stl: 'Dil I: 1 ml + 9 ml SF = 500 UI/ml; Dil II: 1 ml din Dil I + 9 ml SF = 50 UI/ml', ps: '—' },
+  insgl: { fin: 0.1, stl: 'Humulin 100 UI/ml → Dil I 10 UI/ml → Dil II 1 UI/ml → Dil III 0,1 UI/ml (câte 1 ml + 9 ml SF)', ps: 'flaconul: 28 de zile la frigider' },
+  hc: { fin: 5, stl: 'HSH: flacon 100 mg / 2 ml + 18 ml SF 0,9% = 5 mg/ml', ps: '—' },
+  linez: { ps: '7 zile la frigider' },
+  mero: { st: 50, stl: 'Meronem: flacon 0,5 g + 10 ml SF 0,9% = 50 mg/ml', ps: '48 h la frigider' },
+  mida: { fin: 1, stl: 'fiolă 5 mg/ml + 4 ml SF 0,9% = 1 mg/ml', ps: '24 h la frigider' },
+  metro: { ps: 'nu se păstrează' },
+  penig: { st: 100000, stl: 'flacon 400.000 UI + 4 ml SF 0,9% = 100.000 UI/ml', ps: '72 h la frigider' },
+  piptz: { st: 200, stl: 'flacon 4 g + 20 ml SF 0,9% ≈ 200 mg/ml piperacilină', ps: '48 h la frigider, 24 h la temperatura camerei' },
+  caf: { stl: 'Peyona 20 mg/ml', ps: '48 h la frigider' },
+  teico: { stl: 'Targocid: flacon 200 mg sau 400 mg (reconstituit după prospect)', ps: '24 h la frigider' },
+  vanco: { st: 50, stl: 'flacon 0,5 g + 10 ml SF 0,9% = 50 mg/ml', ps: '48 h la frigider' }
+};
+for (const d of DRUGS) if (SECTIE[d.id]) Object.assign(d, SECTIE[d.id]);
+
+const SECTIE_INF = {
+  dopa: { std: [8, 50], ps: 'nu se păstrează' },
+  dobu: { std: [4, 50], ps: 'nu se păstrează' },
+  milr: { std: [4, 20], ps: '—' },
+  adre: { pre: '1 mg/ml + 9 ml SF 0,9% sau G5%/G10% = 0,1 mg/ml', ps: 'nu se păstrează' },
+  nora: { pre: '2 mg/ml (tartrat) + 9 ml SF 0,9% = 0,2 mg/ml tartrat (0,1 mg/ml bază)', ps: 'nu se păstrează' },
+  pge: { st: 10, stl: '500 mcg/ml + 50 ml SF ≈ 10 mcg/ml sau 20 mcg/1 ml + 1 ml SF = 10 mcg/ml' },
+  insu: { pre: 'Humulin: diluții succesive 10 → 1 → 0,1 UI/ml (câte 1 ml + 9 ml SF)', ps: 'flaconul: 28 de zile la frigider' },
+  mida: { ps: '24 h la frigider' },
+  fent: { ps: '24 h la frigider' }
+};
+for (const x of INF) if (SECTIE_INF[x.id]) Object.assign(x, SECTIE_INF[x.id]);
+
+/* adăugate din lista secției */
+DRUGS.splice(DRUGS.findIndex(x => x.id === 'teico'), 0,
+  { id: 'ampsul', n: 'Ampicilină-sulbactam (Ampiplus, Unasyn)', c: 'ab', st: 100, stl: 'Ampiplus 1000/500 mg + 10 ml SF sau Unasyn 1,5 g + 10 ml SF ≈ 100 mg/ml ampicilină', ps: '72 h la frigider', fin: null, adm: 'IV în 10–15 min',
+    regs: [{ n: 'Doză uzuală', d: 50, rule: 'std' }], note: 'Nu există în NeoFax. Doza este pentru componenta ampicilină; verificați cu protocolul secției.', src: 'Lexicomp pediatric / RCP' },
+  { id: 'oxa', n: 'Oxacilină', c: 'ab', st: 100, stl: 'flacon 250 mg + 2,5 ml sau 500 mg + 5 ml SF 0,9% = 100 mg/ml', ps: '5 zile la frigider', fin: null, adm: 'IV lent în minimum 10 min (≤100 mg/ml) sau PEV 15–60 min (10–40 mg/ml)',
+    regs: [{ n: 'Doză uzuală', d: 25, rule: 'std' }, { n: 'Meningită', d: 50, rule: 'std' }], src: NF },
+  { id: 'cefur', n: 'Cefuroxim (Zinacef)', c: 'ab', st: 40, stl: 'flacon 250 mg + 6 ml apă distilată ≈ 40 mg/ml (IM: + 1 ml)', ps: '18 h la temperatura camerei, 7 zile la frigider', fin: null, adm: 'IV lent în 3–5 min sau PEV în 30 min',
+    regs: [{ n: 'Doză uzuală', d: 25, rule: 'cefurox' }, { n: 'Infecții severe', d: 50, rule: 'cefurox' }], note: 'Nu există în NeoFax.', src: 'BNFc' },
+  { id: 'netil', n: 'Netilmicină', c: 'ab', st: 15, stl: 'fiolă 150 mg / 1,5 ml + 8,5 ml SF 0,9% = 15 mg/ml', ps: '72 h la frigider', fin: null, adm: 'PEV în 30 min, separat de peniciline',
+    regs: [{ n: 'Dozare standard', rule: 'genta' }], note: 'Același tabel PMA/PNA ca gentamicina.', src: NF },
+  { id: 'imip', n: 'Imipenem-cilastatin (Tienam)', c: 'ab', st: 50, stl: 'flacon 500 mg + 10 ml SF 0,9% = 50 mg/ml', ps: '24 h la frigider', fin: 5, dl: 'SF 0,9%', adm: 'PEV în 20–30 min, max. 5 mg/ml',
+    regs: [{ n: 'Doză uzuală', rule: 'imip' }], note: 'Risc de convulsii; în meningită se preferă meropenem.', src: NF },
+  { id: 'zavi', n: 'Ceftazidim-avibactam (Zavicefta)', c: 'ab', st: 167, stl: 'Dil I: flacon 2 g + 10 ml SF ≈ 167 mg/ml ceftazidim; Dil II: 1 ml + 9 ml SF ≈ 16,7 mg/ml', ps: '24 h la frigider', fin: 16.7, dl: 'SF 0,9%', adm: 'PEV în 2 h',
+    regs: [{ n: 'Doză (VG ≥31 săpt)', rule: 'zavi' }], note: 'Nu există în NeoFax. Doza este pentru componenta ceftazidim (raport 4:1 cu avibactam). Ajustare renală.', src: 'RCP / FDA' },
+  { id: 'cipro', n: 'Ciprofloxacină', c: 'ab', st: 10, stl: '100 mg / 10 ml', ps: 'nu se păstrează', fin: 2, dl: 'SF 0,9% sau G5%', adm: 'PEV în 60 min',
+    regs: [{ n: 'Infecții severe', d: 10, r: [6, 10], h: 12 }], note: 'Nu există în NeoFax.', src: 'BNFc' },
+  { id: 'clari', n: 'Claritromicină (Klacid)', c: 'ab', st: 50, stl: 'flacon 0,5 g + 10 ml apă distilată = 50 mg/ml', ps: '24 h la frigider', fin: 2, dl: 'SF 0,9% sau G5%', adm: 'PEV în 60 min',
+    regs: [{ n: 'Doză uzuală', d: 7.5, h: 12 }], note: 'Nu există în NeoFax. Risc de stenoză hipertrofică de pilor.', src: 'BNFc' },
+  { id: 'smx', n: 'Trimetoprim-sulfametoxazol (Biseptol)', c: 'ab', st: 8, stl: 'fiolă 80 mg trimetoprim / 5 ml + 5 ml SF 0,9% = 8 mg/ml trimetoprim', ps: '48 h la frigider', fin: null, adm: 'PEV în 60–90 min',
+    regs: [{ n: 'Indicații speciale (ex. Pneumocystis)', d: 10, h: 12, ht: 'doză în trimetoprim' }], note: 'Nu există în NeoFax. Contraindicat de regulă sub 6 săptămâni (risc de kernicterus); doar la indicație specială.', src: 'BNFc' },
+  { id: 'caspo', n: 'Caspofungin (Cancidas)', c: 'ab', st: 5, stl: 'Dil I: flacon 50 mg + 10,5 ml SF = 5 mg/ml; Dil II: 1 ml + 9 ml SF = 0,5 mg/ml', ps: '48 h la frigider', fin: 0.5, dl: 'SF 0,9% (fără glucoză)', adm: 'PEV în ~1 h, max. 0,5 mg/ml',
+    regs: [{ n: 'Candida / Aspergillus', rule: 'caspo', ht: '25 mg/m²/zi' }], note: 'Suprafața corporală e estimată din greutate (0,05 × kg + 0,05).', src: NF }
+);
+DRUGS.push(
+  { id: 'amino', n: 'Aminofilină (Miofilin)', c: 'other', st: 2.4, stl: 'fiolă 240 mg / 10 ml; Dil I: 1 ml + 9 ml SF 0,9% = 2,4 mg/ml', ps: '24 h la frigider', fin: null, adm: 'PEV în 30–60 min',
+    regs: [{ n: 'Încărcare', d: 8, ht: 'doză unică' }, { n: 'Întreținere', d: 2, r: [1.5, 3], h: 8, ht: 'la 8–12 h, de la 8–12 h după încărcare' }], src: NF },
+  { id: 'metoc', n: 'Metoclopramid', c: 'other', st: 1, stl: 'fiolă 10 mg / 2 ml + 8 ml SF 0,9% = 1 mg/ml', fin: 0.2, dl: 'SF 0,9% sau G5%', adm: 'PEV în minimum 15 min, la 0,2 mg/ml',
+    regs: [{ n: 'Doză uzuală', d: 0.1, r: [0.033, 0.1], h: 8 }], note: 'Risc de efecte extrapiramidale și methemoglobinemie.', src: NF },
+  { id: 'panto', n: 'Pantoprazol', c: 'other', st: 4, stl: 'flacon 40 mg + 10 ml SF 0,9% = 4 mg/ml', ps: '24 h la temperatura camerei', fin: null, adm: 'oral (NeoFax); IV la indicație',
+    regs: [{ n: 'Oral', f: 2.5, h: 24, ht: 'prematuri și nou-născuți la termen, cu 30 min înaintea mesei' }, { n: 'IV', d: 1, r: [0.5, 1], h: 24, ht: 'doza IV nu este stabilită în NeoFax' }], src: NF },
+  { id: 'etam', n: 'Etamsilat', c: 'other', st: 125, stl: 'fiolă 250 mg / 2 ml', ps: 'nu se păstrează', fin: null, adm: 'IV lent',
+    regs: [{ n: 'Doză uzuală', d: 12.5, h: 6 }], note: 'Nu există în NeoFax; dovezi limitate.', src: 'Benson 1986; BNFc' },
+  { id: 'nac', n: 'Acetilcisteină (Fluimucil)', c: 'other', st: 100, stl: 'fiolă 300 mg / 3 ml = 100 mg/ml', fin: null, adm: 'IV (protocolul de 21 h) sau conform indicației',
+    regs: [{ n: 'Supradozaj de paracetamol: încărcare', d: 150, ht: 'în 60 min, apoi 12,5 mg/kg/h 4 h și 6,25 mg/kg/h 16 h' }], note: 'NeoFax conține doar indicația de supradozaj; pentru uz mucolitic urmați protocolul secției.', src: NF }
+);
+INF.find(x => x.id === 'dopa').st = 5;
+INF.find(x => x.id === 'dopa').stl = 'fiolă 5 mg/ml (8 ml + 42 ml SF = 800 mcg/ml)';
+
+/* sursa dozelor: verde = NeoFax, portocaliu = altă sursă */
+for (const x of DRUGS) { const nf = x.src === NF; x.regs.forEach(r => { if (r.nf === undefined) r.nf = nf; }); }
+DRUGS.find(x => x.id === 'genta').regs[1].nf = false;
+DRUGS.find(x => x.id === 'vita').regs[0].nf = true;
+DRUGS.find(x => x.id === 'panto').regs[1].nf = false;
+for (const x of INF) x.nf = !['vaso', 'dexm', 'x1', 'x2', 'x3'].includes(x.id);
+
 {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -804,7 +899,7 @@ const INF = [
   const F = (id, label, unit, def, o = {}) => `<label class="f"><span class="l">${label}</span><span class="ib"><input id="${id}" inputmode="decimal" autocomplete="off" spellcheck="false" value="${esc(V(id, def))}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}>${unit ? `<span class="u">${unit}</span>` : ''}</span>${o.hint ? `<span class="h">${o.hint}</span>` : ''}</label>`;
   const SEL = (id, label, opts, def) => { const cur = String(V(id, def)); return `<label class="f"><span class="l">${label}</span><select id="${id}">${opts.map(([v, t]) => `<option value="${esc(v)}"${String(v) === cur ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`; };
   const CHK = (id, label, def) => `<label class="ck"><input type="checkbox" id="${id}"${V(id, def) ? ' checked' : ''}><span>${label}</span></label>`;
-  const STOCKS = [[0, 'Apă distilată'], [5, 'G 5%'], [10, 'G 10%'], [20, 'G 20%'], [33, 'G 33%'], [40, 'G 40%'], [50, 'G 50%']];
+  const STOCKS = [[0, 'Apă distilată'], [5, 'G 5%'], [10, 'G 10%'], [33, 'G 33%']];
   const STOCK_CHIPS = (p, defs) => STOCKS.map(([v, t]) => CHK(`${p}-s${v}`, t, defs.includes(v))).join('');
   const stocksOf = p => STOCKS.filter(([v]) => gc(`${p}-s${v}`)).map(([v]) => v);
   const g = id => num($('#' + id)?.value);
@@ -913,7 +1008,7 @@ const INF = [
 <p class="note" style="margin-top:10px">Lăsați goale liniile nefolosite. Includeți și glucoza din NP sau din diluțiile medicamentelor.</p></div>
 <div class="out" id="g-out1"></div></div>
 <div class="calc"><div class="in"><h3>Ce concentrație îmi trebuie?</h3>
-<div class="grid g2">${F('g-t', 'GIR țintă', 'mg/kg/min', 8)}${F('g-v', 'Volum pentru glucoză', 'ml/kg/zi', 100)}${F('g-vol', 'Volum de preparat', 'ml', 50)}</div>
+<div class="grid g2">${F('g-t', 'GIR țintă', 'mg/kg/min', 8)}${F('g-v', 'Volum pentru glucoză', 'ml/kg/zi', 100)}</div>
 <div class="grp"><h4>Soluții disponibile</h4><div class="chips">${STOCK_CHIPS('g', [5, 10, 33])}</div></div></div>
 <div class="out" id="g-out2"></div></div>
 <div class="calc"><div class="in"><h3>Bolus pentru hipoglicemie</h3><p class="note">Glucoză 10%, 2 ml/kg (200 mg/kg) IV lent în 5–10 minute, apoi creșterea GIR și glicemie de control la 30–60 de minute.</p></div>
@@ -928,7 +1023,7 @@ const INF = [
       put('g-out1', `<div class="big">${fmtN(tot, 1)}<small>mg/kg/min</small></div><div>${chip(st, lab)}</div><p class="note">ESPGHAN 2018, ${R.txt}.</p>
 <dl class="kv"><dt>Glucoză</dt><dd>${fmtN(tot * 1.44, 1)} g/kg/zi</dd><dt>Volum perfuzat</dt><dd>${fmtN(volH * 24 / kg, 0)} ml/kg/zi (${fml(volH)} ml/h)</dd></dl>
 ${rows.length > 1 ? `<table><thead><tr><th>Linie</th><th class="n">Glucoză</th><th class="n">Ritm</th><th class="n">GIR</th></tr></thead><tbody>${rows.map(([i, c, r, x]) => `<tr><td>${i}</td><td class="n">${fmtN(c, 1)}%</td><td class="n">${fml(r)} ml/h</td><td class="n">${fmtN(x, 2)}</td></tr>`).join('')}</tbody></table>` : ''}`);
-      const t = g('g-t'), v = g('g-v'), vol = g('g-vol');
+      const t = g('g-t'), v = g('g-v'), vol = 40;
       if (ok(t) && ok(v) && v > 0 && ok(vol) && vol > 0) {
         const pct = NC.pctForGir(t, v), rate = v * kg / 24, m = NC.mix(pct, stocksOf('g'), vol);
         let rec = '';
@@ -937,7 +1032,7 @@ ${rows.length > 1 ? `<table><thead><tr><th>Linie</th><th class="n">Glucoză</th>
         else if (m.err) rec = msg('warn', 'Bifați cel puțin o soluție disponibilă.');
         else rec = `<table><thead><tr><th>Pentru ${fml(vol)} ml</th><th class="n">Volum</th></tr></thead><tbody>${m.parts.map(x => `<tr><td>${glu(x.pct)}</td><td class="n">${fml(x.ml)} ml</td></tr>`).join('')}</tbody></table>`;
         put('g-out2', `<div class="big">${fmtN(pct, 1)}%<small>glucoză</small></div><p>la ${fml(rate)} ml/h (${fmtN(v, 0)} ml/kg/zi) pentru GIR ${fmtN(t, 1)} mg/kg/min</p>${rec}${pct > 12.5 ? msg('warn', 'Peste 12,5%: necesită cale venoasă centrală.') : ''}`);
-      } else put('g-out2', msg('info', 'Completați GIR-ul țintă, volumul și volumul de preparat.'));
+      } else put('g-out2', msg('info', 'Completați GIR-ul țintă și volumul.'));
       put('g-out3', `<div class="big">${fml(2 * kg)}<small>ml glucoză 10%</small></div><p class="note">= ${fmtN(200 * kg, 0)} mg glucoză</p>`);
     }
   });
@@ -1040,7 +1135,7 @@ ${F('n-h', 'Durata pungii NP', 'ore', 24)}${F('n-lh', 'Durata lipidelor', 'ore',
   const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   function drugList() {
     const q = norm(gs('d-q') || '');
-    put('d-items', DRUG_GROUPS.map(([c, t]) => { const L = DRUGS.filter(d => d.c === c && (!q || norm(d.n).includes(q))); return L.length ? `<h4>${t}</h4>` + L.map(d => `<button type="button" class="dbtn" data-drug="${d.id}" data-iso="${d.iso || ''}" aria-pressed="${d.id === curDrug}">${d.n}${OV[d.id] ? ' <small class="note">· al secției</small>' : ''}</button>`).join('') : ''; }).join('') || '<p class="note">Niciun rezultat.</p>');
+    put('d-items', `<p class="note"><span class="nfd nf"></span> doze NeoFax · <span class="nfd alt"></span> altă sursă · <span class="nfd mix"></span> mixt</p>` + DRUG_GROUPS.map(([c, t]) => { const L = DRUGS.filter(d => d.c === c && (!q || norm(d.n).includes(q))); return L.length ? `<h4>${t}</h4>` + L.map(d => `<button type="button" class="dbtn" data-drug="${d.id}" data-iso="${d.iso || ''}" aria-pressed="${d.id === curDrug}"><span class="nfd ${d.regs.every(r => r.nf) ? 'nf' : d.regs.some(r => r.nf) ? 'mix' : 'alt'}" title="${d.regs.every(r => r.nf) ? 'Doze NeoFax' : 'Doze din altă sursă'}"></span>${d.n}${OV[d.id] ? ' <small class="note">· al secției</small>' : ''}</button>`).join('') : ''; }).join('') || '<p class="note">Niciun rezultat.</p>');
   }
   function drugDefaults(D, ri) {
     const reg = D.regs[ri], rd = NC.drugDose(reg, P.p);
@@ -1055,6 +1150,7 @@ ${F('n-h', 'Durata pungii NP', 'ore', 24)}${F('n-lh', 'Durata lipidelor', 'ore',
     const { reg, fixed, dose } = drugDefaults(D, ri), u = D.u || 'mg';
     put('d-card', `<div class="lab" data-iso="${D.iso || ''}"><div>
 <div class="row" style="justify-content:space-between"><h3 style="font-size:22px">${D.n}</h3><span class="chip info">${grp}</span></div>
+${reg.nf ? chip('ok', 'Doză NeoFax (nov. 2024)') : chip('warn', 'Doză din altă sursă: ' + esc(D.src) + ' — verificați')}
 ${D.regs.length > 1 ? `<div class="seg" role="radiogroup" aria-label="Indicație">${D.regs.map((r, i) => `<label><input type="radio" name="d-reg" value="${i}" data-nokeep${i === ri ? ' checked' : ''}><span>${r.n}</span></label>`).join('')}</div>` : `<p class="note">${reg.n}</p>`}
 <div id="d-res"></div>
 <div class="grid" data-nokeep>
@@ -1065,7 +1161,7 @@ ${D.regs.length > 1 ? `<div class="seg" role="radiogroup" aria-label="Indicație
 <div id="d-prep" class="prep"></div>
 <p class="note">Administrare: ${D.adm}${D.dl ? ` · diluent: ${D.dl}` : ''}</p>
 ${D.note ? `<p class="note">${D.note}</p>` : ''}
-<p class="note">Stoc: ${D.stl} · Sursa: ${D.src}</p>
+<p class="note">Flacon și diluție: ${D.stl}${D.ps ? ` · Păstrare: ${D.ps}` : ''} · Sursa dozelor: ${D.src}</p>
 <div class="row"><button type="button" class="ghost sm" id="d-save">Salvează ca valori ale secției</button>${OV[D.id] ? '<button type="button" class="ghost sm" id="d-reset">Revino la valorile aplicației</button>' : ''}<span class="note" id="d-saved"></span></div>
 </div></div>`);
     drugCalc();
@@ -1120,7 +1216,7 @@ ${D.note ? `<p class="note">${D.note}</p>` : ''}
   MODS.push({
     id: 'perfuzii', t: 'Perfuzii continue',
     html: () => `<div class="mh"><h2>Perfuzii continue</h2><span class="sub">Prepararea seringii, ritm și echivalențe</span></div>
-<div class="calc"><div class="in"><h3>Preparare</h3><div class="grid g2">
+<div class="calc"><div class="in"><h3>Preparare</h3><div id="i-nf" style="margin-bottom:10px"></div><div class="grid g2">
 ${SEL('i-drug', 'Medicament', INF.map(x => [x.id, x.n]), 'dopa')}
 <label class="f"><span class="l">Doză</span><span class="ib"><input id="i-dose" inputmode="decimal" value="${esc(V('i-dose', 5))}"><span class="u" id="i-du"></span></span><span class="h" id="i-dr"></span></label>
 <label class="f"><span class="l">Concentrația fiolei</span><span class="ib"><input id="i-st" inputmode="decimal" value="${esc(V('i-st', 40))}"><span class="u" id="i-su"></span></span><span class="h" id="i-sl"></span></label>
@@ -1134,6 +1230,7 @@ ${F('i-v2', 'Volum total în seringă', 'ml', 50)}${F('i-r2', 'Ritm actual', 'ml
     calc(t) {
       if (t && t.id === 'i-drug') { const X = infById(t.value); $('#i-dose').value = X.def; $('#i-st').value = X.st; VALS['i-dose'] = String(X.def); VALS['i-st'] = String(X.st); saveVals(); }
       const X = infById(gs('i-drug'));
+      put('i-nf', X.nf ? chip('ok', 'Doze NeoFax (nov. 2024)') : chip('warn', 'Doze din altă sursă — verificați'));
       put('i-du', X.u); put('i-su', X.su); put('i-sl', esc(X.stl)); put('i-dr', X.r ? `uzual ${fmtN(X.r[0], 3)}–${fmtN(X.r[1], 3)}` : ''); put('i-au', X.b === 'U' ? 'U' : 'mg');
       if (!P.valid) { put('i-out', needPt()); put('i-out2', ''); return; }
       const dose = g('i-dose'), st = g('i-st'), vol = g('i-vol'), rate = g('i-rate'), kg = P.kg;
@@ -1151,6 +1248,12 @@ ${F('i-v2', 'Volum total în seringă', 'ml', 50)}${F('i-r2', 'Ritm actual', 'ml
         h += `<table><thead><tr><th>Doză (${X.u})</th><th class="n">Ritm</th></tr></thead><tbody>${steps.map(s => `<tr${Math.abs(s - dose) < 1e-9 ? ' class="tot"' : ''}><td>${fmtN(s, 3)}</td><td class="n">${fml(s / r.oneMlH)} ml/h</td></tr>`).join('')}</tbody></table>`;
         if (rate < 0.1) h += msg('warn', 'Ritm sub 0,1 ml/h: precizia pompei scade.');
         if (X.r && (dose < X.r[0] || dose > X.r[1])) h += msg('warn', `Doza este în afara intervalului uzual (${fmtN(X.r[0], 3)}–${fmtN(X.r[1], 3)} ${X.u}).`);
+        if (X.std) {
+          const sc = sb * X.std[0] / X.std[1], rr = r.perH / sc;
+          h += `<div class="prep"><span class="note">Seringa standard a secției</span><span>${X.std[0]} ml fiolă + ${X.std[1] - X.std[0]} ml SF 0,9% = ${conc(sc, X.b)}</span><div class="big">${fml(rr)}<small>ml/h pentru ${fmtN(dose, 3)} ${X.u}</small></div><span class="note">${(X.steps || []).map(s => `${fmtN(s, 3)} → ${fml(r.perH / dose * s / sc)} ml/h`).join(' · ')}</span><span class="note">Corect numai dacă fiola are ${fmtN(st, 3)} ${X.su}.</span></div>`;
+        }
+        if (X.pre) h += `<p class="note">Diluția secției pentru bolus: ${X.pre}</p>`;
+        if (X.ps) h += `<p class="note">Păstrare: ${X.ps}</p>`;
         if (X.note) h += `<p class="note">${X.note}</p>`;
         put('i-out', h);
       }
