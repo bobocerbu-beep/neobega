@@ -157,6 +157,8 @@ tr.tot td{font-weight:600;border-bottom:0}
 .seg span{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:15px;line-height:1.25}
 .seg input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .prep{display:grid;gap:6px;padding:12px 14px;border-radius:10px;background:var(--tint)}
+.pstep{font-size:clamp(18px,3vw,22px);font-weight:600;line-height:1.25;margin-bottom:4px}
+.pstep small{font-size:15px;font-weight:500;color:var(--mut)}
 .syr{width:100%;max-width:440px;height:auto;display:block}
 .syr .sb{fill:var(--bg);stroke:var(--mut);stroke-width:1.5}
 .syr .sd{fill:light-dark(#dbe9ec,#28414a)}
@@ -1161,7 +1163,7 @@ ${D.regs.length > 1 ? `<div class="seg" role="radiogroup" aria-label="Indicație
 <div id="d-prep" class="prep"></div>
 <p class="note">Administrare: ${D.adm}${D.dl ? ` · diluent: ${D.dl}` : ''}</p>
 ${D.note ? `<p class="note">${D.note}</p>` : ''}
-<p class="note">Flacon și diluție: ${D.stl}${D.ps ? ` · Păstrare: ${D.ps}` : ''} · Sursa dozelor: ${D.src}</p>
+<p class="note">${D.ps ? `Păstrare: ${D.ps} · ` : ''}Sursa dozelor: ${D.src}</p>
 <div class="row"><button type="button" class="ghost sm" id="d-save">Salvează ca valori ale secției</button>${OV[D.id] ? '<button type="button" class="ghost sm" id="d-reset">Revino la valorile aplicației</button>' : ''}<span class="note" id="d-saved"></span></div>
 </div></div>`);
     drugCalc();
@@ -1188,10 +1190,12 @@ ${D.note ? `<p class="note">${D.note}</p>` : ''}
       let S = [0.1, 0.2, 0.5, 1, 2, 3, 5, 10, 20].find(c => c >= vs - 1e-9 && c * ratio <= 50);
       if (S === undefined) S = Math.ceil(vs * 100) / 100;
       const T = S * ratio;
-      p = `<span class="note">Diluție</span><span>${fml(S)} ml soluție stoc + ${fml(T - S)} ml ${D.dl ? D.dl.split(' (')[0] : 'diluent'} = ${fml(T)} ml (${fmtN(fin, 3)} ${u}/ml)</span>
+      p = `<span class="note">Flacon</span><div class="pstep">${D.stl}</div>
+<span class="note">Diluție</span><div class="pstep">${fml(S)} ml soluție stoc + ${fml(T - S)} ml ${D.dl ? D.dl.split(' (')[0] : 'diluent'} = ${fml(T)} ml <small>(${fmtN(fin, 3)} ${u}/ml)</small></div>
 <span class="note">Administrați</span><div class="big">${fml(va)}<small>ml din soluția diluată</small></div><span class="note">echivalent cu ${fml(vs)} ml soluție stoc nediluată</span>`;
     } else {
-      p = `<span class="note">Administrați nediluat</span><div class="big">${fml(vs)}<small>ml (${fmtN(st, 3)} ${u}/ml)</small></div>`;
+      p = `<span class="note">Flacon</span><div class="pstep">${D.stl}</div>
+<span class="note">Administrați nediluat</span><div class="big">${fml(vs)}<small>ml (${fmtN(st, 3)} ${u}/ml)</small></div>`;
       if (ok(fin) && fin >= st) p += msg('warn', 'Concentrația finală trebuie să fie mai mică decât cea a soluției stoc.');
       if (vs < 0.1) p += msg('warn', 'Volum sub 0,1 ml: diluați pentru o măsurare precisă.');
     }
@@ -1512,6 +1516,7 @@ ${F('p-w', 'Greutate actuală', 'g', 1250)}${F('p-bw', 'Greutate la naștere', '
 ${F('p-pna', 'Vârsta postnatală', 'zile', 5, { hint: '0 = ziua nașterii' })}${SEL('p-sex', 'Sex', [['M', 'Masculin'], ['F', 'Feminin']], 'M')}
 <div class="f"><span class="l">&nbsp;</span><button type="button" class="ghost" id="p-new">Pacient nou</button></div>
 </div></details><div id="p-warn"></div></div>`;
+  { const ORD = ['urgenta', 'proceduri', 'medicamente', 'scoruri']; MODS.sort((a, b) => { const i = ORD.indexOf(a.id), j = ORD.indexOf(b.id); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); }); }
   $('#nav').innerHTML = `<button type="button" class="pchip" id="pchip">Pacient</button>${MODS.map(m => `<a href="#${m.id}">${m.t}</a>`).join('')}`;
   $('#main').innerHTML = MODS.map(m => `<section class="mod" id="m-${m.id}" aria-label="${m.t}">${m.html()}</section>`).join('');
   if (innerWidth > 760 || !has(VALS, 'p-w')) $('#ptd').open = true;
