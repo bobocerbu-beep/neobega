@@ -1011,6 +1011,23 @@ const INC_INF = {
 };
 for (const x of INF) if (INC_INF[x.id]) x.inc = INC_INF[x.id];
 
+/* Cu ce se face diluția (afișat în caseta „Administrați”) */
+const DL = {
+  ampi: 'SF 0,9% (nu în glucoză)', ampsul: 'SF 0,9% (nu în glucoză)', amcl: 'SF 0,9% sau apă distilată (nu în glucoză)',
+  oxa: 'SF 0,9%', netil: 'SF 0,9%', colis: 'SF 0,9%', panto: 'SF 0,9%', amino: 'SF 0,9%',
+  ceftr: 'SF 0,9% sau G5% (fără calciu)', cefur: 'apă distilată (reconstituire); diluare cu SF 0,9% sau G5%',
+  clari: 'apă distilată (reconstituire, nu SF); diluare cu SF 0,9% sau G5%', teico: 'apă pentru preparate injectabile (reconstituire); diluare cu SF 0,9% sau G5%',
+  smx: 'SF 0,9% sau G5%', metro: 'nediluat (soluție gata preparată)', linez: 'nediluat (soluție gata preparată)', fluco: 'nediluat (soluție gata preparată)',
+  caf: 'nediluat sau G5% / SF 0,9%', para: 'nediluat (sau SF 0,9% / G5%)', vitk: 'IV: numai G5%; IM: nediluat',
+  curo: 'nediluat (intratraheal)', surv: 'nediluat (intratraheal)', budes: 'amestecat cu surfactantul',
+  indo: 'SF 0,9% sau apă pentru preparate injectabile (reconstituire)', lido: 'bolus nediluat; perfuzie în G5%',
+  gluca: 'apă sterilă (reconstituire); diluare în G5% (nu SF)', tpa: 'apă sterilă din cutie (reconstituire); diluare cu SF 0,9%',
+  ivig: 'nediluat', alb: 'nediluat', epo: 'nediluat', enox: 'nediluat', etam: 'nediluat', nac: 'G5%',
+  caglu: 'SF 0,9% sau G5% (fără bicarbonat sau fosfat)', amfol: 'apă sterilă 12 ml (reconstituire); diluare numai cu G5% (nu SF)',
+  gcv: 'apă pentru preparate injectabile (reconstituire); diluare cu SF 0,9%', azi: 'apă pentru preparate injectabile 4,8 ml (reconstituire); diluare cu SF 0,9% sau G5%', amio: 'numai G5%', caspo: 'SF 0,9% (nu în glucoză)'
+};
+for (const d of DRUGS) if (DL[d.id]) d.dl = DL[d.id];
+
 {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -1304,7 +1321,7 @@ ${D.regs.length > 1 ? `<div class="seg" role="radiogroup" aria-label="Indicație
 <label class="f"><span class="l">Concentrație finală</span><span class="ib"><input id="d-fin" inputmode="decimal" value="${esc(D.fin ?? '')}" placeholder="nediluat"><span class="u">${u}/ml</span></span></label>
 </div>
 <div id="d-prep" class="prep"></div>
-<p class="note">Administrare: ${D.adm}${D.dl ? ` · diluent: ${D.dl}` : ''}</p>
+<p class="note">Administrare: ${D.adm}</p>
 ${D.note ? `<p class="note">${D.note}</p>` : ''}
 ${D.inc ? `<div class="inc"><b>Incompatibilități:</b> ${D.inc}<br><small class="note">Principalele, nu lista completă. În dubiu: linie separată sau spălare cu SF între medicamente.</small></div>` : ''}
 <p class="note">${D.ps ? `Păstrare: ${D.ps} · ` : ''}Sursa dozelor: ${D.src}</p>
@@ -1334,11 +1351,11 @@ ${D.inc ? `<div class="inc"><b>Incompatibilități:</b> ${D.inc}<br><small class
       let S = [0.1, 0.2, 0.5, 1, 2, 3, 5, 10, 20].find(c => c >= vs - 1e-9 && c * ratio <= 50);
       if (S === undefined) S = Math.ceil(vs * 100) / 100;
       const T = S * ratio;
-      p = `<span class="note">Flacon</span><div class="pstep">${D.stl}</div>
+      p = `<span class="note">Flacon</span><div class="pstep">${D.stl}</div>${D.dl ? `<span class="note">Diluția se face cu</span><div class="pstep">${D.dl}</div>` : ''}
 <span class="note">Diluție</span><div class="pstep">${fml(S)} ml soluție stoc + ${fml(T - S)} ml ${D.dl ? D.dl.split(' (')[0] : 'diluent'} = ${fml(T)} ml <small>(${fmtN(fin, 3)} ${u}/ml)</small></div>
 <span class="note">Administrați</span><div class="big">${fml(va)}<small>ml din soluția diluată</small></div><span class="note">echivalent cu ${fml(vs)} ml soluție stoc nediluată</span>`;
     } else {
-      p = `<span class="note">Flacon</span><div class="pstep">${D.stl}</div>
+      p = `<span class="note">Flacon</span><div class="pstep">${D.stl}</div>${D.dl ? `<span class="note">Diluția se face cu</span><div class="pstep">${D.dl}</div>` : ''}
 <span class="note">Administrați</span><div class="big">${fml(vs)}<small>ml (${fmtN(st, 3)} ${u}/ml)</small></div>`;
       if (ok(fin) && fin >= st) p += msg('warn', 'Concentrația finală trebuie să fie mai mică decât cea a soluției stoc.');
       if (vs < 0.1) { const k = vs * 10 >= 0.1 ? 10 : 100; p += msg('warn', `Volum sub 0,1 ml, greu de măsurat. ${k === 10 ? 'Diluați 1 ml + 9 ml SF 0,9%' : 'Diluați de două ori câte 1 ml + 9 ml SF 0,9%'} (= ${fmtN(st / k, 3)} ${u}/ml) și administrați ${fml(vs * k)} ml.`); }
