@@ -201,6 +201,7 @@ footer>div{max-width:1240px;margin:0 auto;padding:16px max(4vw,16px) 28px}
 .guide h4:first-child{margin-top:0}
 .guide ul{margin:0;padding-left:18px}
 .guide li{margin:2px 0}
+.smean{grid-column:1/-1;padding:10px 12px;border-radius:10px;background:var(--tint);font-size:14px;line-height:1.45}
 
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -1452,7 +1453,7 @@ ${F('r-c1', 'pCO₂ actual', '', 60)}${F('r-c2', 'pCO₂ țintă', '', 50)}</div
     nec: { m: 'Stadializează enterocolita ulcero-necrotică după semnele sistemice, intestinale și radiologice; stadiul ghidează durata tratamentului și momentul chirurgiei.',
       l: ['Stadiul I (suspiciune): oprirea alimentației, sondă gastrică în aspirație, hemocultură, antibiotice, radiografii abdominale seriate.', 'Stadiul II (confirmată): post și antibiotice 7–14 zile, radiografii la 6–12 ore, consult chirurgical, monitorizarea trombocitelor și a acidozei.', 'Stadiul III (avansată): consult chirurgical urgent; perforația impune laparotomie sau drenaj peritoneal.'] }
   };
-  const guide = (k, sev) => { const G = GUIDE[k]; if (!G) return ''; const L = G.l || (sev ? G.c[sev] : null); return `<h4>Ce înseamnă</h4><p>${G.m}</p>${L ? `<h4>Ce poți avea în vedere</h4><ul>${L.map(x => `<li>${x}</li>`).join('')}</ul>` : '<p class="note">Completați scorul pentru recomandări.</p>'}`; };
+  const guide = (k, sev) => { const G = GUIDE[k]; if (!G) return ''; const L = G.l || (sev ? G.c[sev] : null); return `${L ? `<h4>Ce poți avea în vedere</h4><ul>${L.map(x => `<li>${x}</li>`).join('')}</ul>` : '<p class="note">Completați scorul pentru recomandări.</p>'}`; };
   const SUBS = [['apgar', 'Apgar'], ['silverman', 'Silverman'], ['downes', 'Downes'], ['nsofa', 'nSOFA'], ['snappe', 'SNAPPE-II'], ['thompson', 'Thompson'], ['th', 'Criterii hipotermie'], ['nips', 'Durere (NIPS)'], ['bpd', 'DBP'], ['nec', 'ECN (Bell)']];
   let curSub = LS.get('score', 'apgar'); if (!SUBS.some(s => s[0] === curSub)) curSub = 'apgar';
   const optPanel = k => { const S = SC[k]; return `<div class="calc sc" data-sc="${k}"><div class="in"><h3>${S.t}</h3>${S.items.map((it, ii) => `<div class="item"><span class="il">${it[0]}</span><div class="seg">${it[1].map((o, oi) => `<label><input type="radio" name="s-${k}-${ii}" value="${oi}"${String(V(`s-${k}-${ii}`, '')) === String(oi) ? ' checked' : ''}><span>${oi} · ${o}</span></label>`).join('')}</div></div>`).join('')}<button type="button" class="ghost sm" data-reset="${k}" style="margin-top:12px">Resetează scorul</button></div><div class="out scorebox" id="s-o-${k}"></div><div class="guide" id="s-g-${k}"></div></div>`; };
@@ -1492,6 +1493,7 @@ ${SEL('s-bpd', 'Suport respirator la 36 de săptămâni PMA', [['0', 'Fără sup
         put(`s-g-${k}`, guide(k, n === S.items.length ? (k === 'thompson' && sum === 0 ? 'ok' : it[0]) : null));
       }
       for (const k of ['nsofa', 'snappe', 'th', 'bpd', 'nec']) put(`s-g-${k}`, guide(k));
+      for (const k of Object.keys(GUIDE)) { const pn = document.querySelector(`.sc[data-sc="${k}"]`); if (pn && !pn.querySelector('.smean')) pn.insertAdjacentHTML('afterbegin', `<div class="smean"><b>Ce înseamnă:</b> ${GUIDE[k].m}</div>`); }
       // nSOFA
       const ns = NC.nsofa({ intub: gc('s-ns-int'), spo2: g('s-ns-spo2'), fio2: g('s-ns-fio2'), ino: +gs('s-ns-ino'), ster: gc('s-ns-st'), plt: g('s-ns-plt') });
       put('s-o-nsofa', ok(ns.total) ? `<div class="big">${ns.total}<small>/ 15</small></div><table><tbody><tr><td>Respirator${gc('s-ns-int') ? ` (SpO₂/FiO₂ ${fmtN(ns.sf, 0)})` : ''}</td><td class="n">${ns.r}</td></tr><tr><td>Cardiovascular</td><td class="n">${ns.c}</td></tr><tr><td>Hematologic</td><td class="n">${ns.h}</td></tr></tbody></table><p class="note">Un scor mai mare indică disfuncție de organ mai severă și s-a asociat cu mortalitate mai mare în sepsisul cu debut tardiv.</p>` : msg('info', 'Completați SpO₂, FiO₂ și trombocitele.'));
