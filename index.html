@@ -202,6 +202,7 @@ footer>div{max-width:1240px;margin:0 auto;padding:16px max(4vw,16px) 28px}
 .guide ul{margin:0;padding-left:18px}
 .guide li{margin:2px 0}
 .smean{grid-column:1/-1;padding:10px 12px;border-radius:10px;background:var(--tint);font-size:14px;line-height:1.45}
+.inc{margin-top:10px;padding:9px 12px;border-radius:10px;border-left:4px solid #d97706;background:var(--tint);font-size:14px;line-height:1.45}
 
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -910,6 +911,106 @@ DRUGS.find(x => x.id === 'mgso4').mx = 200;
 DRUGS.find(x => x.id === 'imip').mx = 5;
 DRUGS.find(x => x.id === 'metoc').mx = 0.2;
 
+/* Incompatibilități (în seringă / pe aceeași linie, Y-site). Principalele, după NeoFax, Trissel și RCP; lista NU este completă. */
+const INC_ORAL = 'administrare orală / locală: nu se aplică incompatibilitățile IV.';
+const INC = {
+  ampi: 'aminoglicozide (gentamicină, amikacină, netilmicină: inactivare reciprocă), midazolam, fluconazol, adrenalină, hidralazină, metoclopramid; stabilitate redusă în soluții cu glucoză',
+  genta: 'penicilinele și cefalosporinele (ampicilină, oxacilină, piperacilină-tazobactam: inactivare reciprocă), heparină, furosemid, indometacin, amfotericină B, azitromicină, propofol',
+  amika: 'penicilinele și cefalosporinele (inactivare reciprocă), heparină, amfotericină B, azitromicină, propofol',
+  netil: 'penicilinele și cefalosporinele (inactivare reciprocă), heparină, furosemid, amfotericină B',
+  vanco: 'cefalosporine (ceftazidim, ceftriaxonă, cefepim, cefotaximă) la concentrații mari, piperacilină-tazobactam, heparină (concentrații mari), dexametazonă, fenobarbital',
+  cefo: 'aminoglicozide (inactivare), bicarbonat de sodiu, fluconazol, vancomicină (concentrații mari), azitromicină',
+  ceftaz: 'vancomicină, aminoglicozide (inactivare), midazolam, amiodaronă, azitromicină, fluconazol',
+  cefep: 'aminoglicozide, vancomicină, metronidazol, aciclovir, amfotericină B, ganciclovir, dobutamină, dopamină, famotidină, metoclopramid, morfină, sulfat de magneziu',
+  ceftr: 'CALCIU (gluconat de calciu, NP, Ringer): risc de precipitat letal, contraindicat la nou-născut; aminoglicozide, vancomicină, fluconazol, azitromicină',
+  mero: 'aciclovir, amfotericină B, metronidazol, diazepam',
+  piptz: 'aminoglicozide (inactivare), vancomicină (unele concentrații), aciclovir, amfotericină B, dobutamină, famotidină, ganciclovir, azitromicină',
+  clinda: 'aminofilină, ampicilină, azitromicină, gluconat de calciu, fenobarbital, fenitoină, fluconazol',
+  metro: 'meropenem, cefepim',
+  linez: 'amfotericină B, ceftriaxonă, diazepam, eritromicină IV, fenitoină, trimetoprim-sulfametoxazol',
+  colis: 'date limitate: administrați separat, cu spălarea liniei',
+  penig: 'aminoglicozide (inactivare), amfotericină B, bicarbonat de sodiu (instabilă în mediu alcalin)',
+  azi: 'aminoglicozide, cefalosporine (cefotaximă, ceftazidim, ceftriaxonă, cefuroxim), ciprofloxacină, clindamicină, famotidină, fentanil, furosemid, imipenem, morfină, piperacilină-tazobactam, KCl',
+  fluco: 'amfotericină B, ampicilină, gluconat de calciu, cefotaximă, ceftazidim, ceftriaxonă, cefuroxim, clindamicină, diazepam, digoxin, furosemid, imipenem, piperacilină, trimetoprim-sulfametoxazol',
+  amfol: 'SF 0,9% și toate soluțiile cu electroliți (precipită): numai G5%, linia se spală cu G5%; nu se amestecă cu alte medicamente',
+  mica: 'amiodaronă, dobutamină, insulină, midazolam, morfină; spălați linia cu SF înainte și după',
+  acv: 'soluție alcalină: dobutamină, dopamină, cefepim, meropenem, piperacilină-tazobactam, NP (aminoacizi), ondansetron',
+  gcv: 'soluție alcalină: cefepim, piperacilină-tazobactam, NP; administrați pe linie separată',
+  vgcv: INC_ORAL, nist: INC_ORAL,
+  teico: 'aminoglicozide (precipită în amestec direct)',
+  amcl: 'soluții de glucoză (stabilitate redusă), aminoglicozide (inactivare), bicarbonat de sodiu, NP, lipide, sânge și produse proteice',
+  ampsul: 'aminoglicozide (inactivare); stabilitate redusă în soluții cu glucoză',
+  oxa: 'aminoglicozide (inactivare): administrați separat',
+  cefur: 'aminoglicozide (inactivare), azitromicină, fluconazol, vancomicină',
+  imip: 'azitromicină, fluconazol, bicarbonat de sodiu, soluții cu lactat',
+  zavi: 'nu se amestecă cu alte medicamente (date limitate)',
+  cipro: 'aminofilină, azitromicină, cefepim, dexametazonă, furosemid, heparină, hidrocortizon, piperacilină-tazobactam, fenitoină, bicarbonat de sodiu',
+  clari: 'reconstituire numai cu apă distilată (nu cu SF); nu se amestecă cu alte medicamente',
+  smx: 'fluconazol, linezolid, midazolam',
+  caspo: 'soluții cu GLUCOZĂ (instabil); nu se amestecă cu alte medicamente',
+  caf: 'aciclovir, furosemid, ibuprofen, lorazepam, nitroglicerină, oxacilină',
+  curo: 'administrare intratraheală: nu se amestecă cu alte soluții.', surv: 'administrare intratraheală: nu se amestecă cu alte soluții.',
+  ibu: 'amikacină, cafeină, dobutamină, midazolam, vancomicină, vecuroniu; soluții acide',
+  furo: 'soluție alcalină, precipită cu: aminoglicozide (gentamicină, netilmicină), amiodaronă, ciprofloxacină, dobutamină, fluconazol, midazolam, milrinonă, morfină, metoclopramid, vecuroniu',
+  hc: 'ciprofloxacină, fenitoină, diazepam, midazolam',
+  para: 'nu se amestecă în aceeași seringă cu alte medicamente; incompatibil cu diazepam',
+  morf: 'azitromicină, cefepim, fenitoină, fenobarbital, furosemid, micafungin, bicarbonat de sodiu',
+  fent: 'azitromicină, fenitoină, pantoprazol',
+  mida: 'soluții alcaline: ampicilină, bicarbonat de sodiu, ceftazidim, dexametazonă, furosemid, hidrocortizon, fenitoină, trimetoprim-sulfametoxazol, ibuprofen, micafungin, pantoprazol; NP',
+  atro: 'bicarbonat de sodiu (soluții alcaline)',
+  pheno: 'soluție alcalină: midazolam, morfină, vancomicină, clindamicină, hidralazină, insulină; administrați separat și spălați linia',
+  caglu: 'CEFTRIAXONĂ (precipitat letal), bicarbonat de sodiu, fosfați în exces (precipitat), fluconazol, clindamicină',
+  bic: 'CALCIU (precipită), catecolamine (adrenalină, dopamină, dobutamină, noradrenalină: inactivare), midazolam, ciprofloxacină, imipenem, atropină',
+  nalox: 'soluții alcaline (bicarbonat de sodiu)',
+  vitk: 'IV: se diluează numai cu G5%; nu se amestecă cu alte medicamente',
+  dart: 'midazolam, vancomicină, ciprofloxacină',
+  budes: 'se amestecă numai cu surfactantul.',
+  sild: INC_ORAL, spiro: INC_ORAL, hctz: INC_ORAL, propr: INC_ORAL, eryp: INC_ORAL, udca: INC_ORAL, diaz: INC_ORAL, metad: INC_ORAL, sucr: INC_ORAL, fe: INC_ORAL, vitd: INC_ORAL,
+  indo: 'gentamicină, gluconat de calciu, dobutamină, dopamină; soluții acide',
+  adeno: 'nu se administrează pe o linie cu alte perfuzii; bolus rapid urmat de flush cu SF',
+  amio: 'numai în G5%; bicarbonat de sodiu, heparină, aminofilină, furosemid, ceftazidim, micafungin',
+  digo: 'fluconazol; nu se amestecă cu alte medicamente',
+  levet: 'compatibil cu majoritatea soluțiilor uzuale; date limitate pentru amestecuri',
+  fenit: 'numai în SF (precipită în glucoză); incompatibilă cu majoritatea medicamentelor (insulină, morfină, fentanil, midazolam, dobutamină, heparină, NP): spălați linia cu SF înainte și după',
+  lido: 'amfotericină B, fenitoină',
+  keta: 'fenobarbital și alte barbiturice, diazepam (precipită)',
+  rocu: 'soluții alcaline: amfotericină B, dexametazonă, diazepam, furosemid, hidrocortizon, insulină, lipide (Intralipid), tiopental, vancomicină, trimetoprim',
+  vecu: 'soluții alcaline: bicarbonat de sodiu, fenobarbital, tiopental, furosemid, diazepam',
+  succ: 'soluții alcaline: bicarbonat de sodiu, barbiturice (tiopental, fenobarbital)',
+  mgso4: 'bicarbonat de sodiu, fosfați (precipitat), cefepim',
+  salb: 'nebulizare: se amestecă numai cu SF sau ipratropiu',
+  insgl: 'aminofilină, fenitoină, fenobarbital, bicarbonat de sodiu, micafungin; se adsoarbe pe tubulatură (saturați linia)',
+  gluca: 'nu se diluează cu SF (precipită): reconstituire cu apă sterilă, diluare în G5%',
+  hep: 'aminoglicozide (concentrații mari), vancomicină (concentrații mari), amiodaronă, ciprofloxacină, alteplază',
+  enox: 'administrare SC: nu se amestecă cu alte injecții',
+  tpa: 'heparină, dobutamină, dopamină, nitroglicerină; linie separată',
+  ivig: 'nu se amestecă cu alte medicamente: linie separată',
+  alb: 'nu se amestecă cu alte medicamente; compatibilă cu SF și G5%',
+  epo: 'nu se amestecă cu alte medicamente',
+  vita: 'administrare IM: nu se amestecă',
+  omep: INC_ORAL,
+  famo: 'azitromicină, cefepim, piperacilină-tazobactam, amfotericină B',
+  panto: 'incompatibil cu multe medicamente (midazolam, fentanil, zinc din NP): linie separată, spălați cu SF înainte și după',
+  metoc: 'furosemid, ampicilină, cefepim, bicarbonat de sodiu',
+  etam: 'date limitate: nu se amestecă cu alte medicamente',
+  nac: 'date limitate: nu se amestecă cu alte medicamente',
+  amino: 'soluție alcalină: amiodaronă, ciprofloxacină, clindamicină, dobutamină, insulină'
+};
+for (const d of DRUGS) if (INC[d.id]) d.inc = INC[d.id];
+const INC_INF = {
+  dopa: 'bicarbonat de sodiu și alte soluții alcaline (inactivare), aciclovir, amfotericină B, alteplază, cefepim, indometacin',
+  dobu: 'bicarbonat de sodiu (inactivare), furosemid, aciclovir, alteplază, aminofilină, cefepim, diazepam, fenitoină, heparină, ibuprofen, indometacin, micafungin',
+  adre: 'bicarbonat de sodiu și soluții alcaline (inactivare), aminofilină, ampicilină',
+  nora: 'bicarbonat de sodiu și soluții alcaline (inactivare)',
+  milr: 'FUROSEMID (precipită imediat), imipenem',
+  pge: 'date limitate: linie separată de preferat',
+  morf: INC.morf, fent: INC.fent, mida: INC.mida, insu: INC.insgl, amio: INC.amio, lido: INC.lido, hep: INC.hep,
+  sildiv: 'date limitate: nu se amestecă cu alte medicamente',
+  vaso: 'compatibilă cu majoritatea soluțiilor uzuale; date limitate',
+  dexm: 'amfotericină B, diazepam'
+};
+for (const x of INF) if (INC_INF[x.id]) x.inc = INC_INF[x.id];
+
 {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -1205,6 +1306,7 @@ ${D.regs.length > 1 ? `<div class="seg" role="radiogroup" aria-label="Indicație
 <div id="d-prep" class="prep"></div>
 <p class="note">Administrare: ${D.adm}${D.dl ? ` · diluent: ${D.dl}` : ''}</p>
 ${D.note ? `<p class="note">${D.note}</p>` : ''}
+${D.inc ? `<div class="inc"><b>Incompatibilități:</b> ${D.inc}<br><small class="note">Principalele, nu lista completă. În dubiu: linie separată sau spălare cu SF între medicamente.</small></div>` : ''}
 <p class="note">${D.ps ? `Păstrare: ${D.ps} · ` : ''}Sursa dozelor: ${D.src}</p>
 <div class="row"><button type="button" class="ghost sm" id="d-save">Salvează ca valori ale secției</button>${OV[D.id] ? '<button type="button" class="ghost sm" id="d-reset">Revino la valorile aplicației</button>' : ''}<span class="note" id="d-saved"></span></div>
 </div></div>`);
@@ -1276,6 +1378,7 @@ ${D.note ? `<p class="note">${D.note}</p>` : ''}
       h += `<p class="note">Calculat pentru fiola de ${fmtN(st, 3)} ${X.su} folosită pe secție.</p>`;
       if (X.ps) h += `<p class="note">Păstrare: ${X.ps}</p>`;
       if (X.note) h += `<p class="note">${X.note}</p>`;
+      if (X.inc) h += `<div class="inc"><b>Incompatibilități:</b> ${X.inc}<br><small class="note">Principalele, nu lista completă. În dubiu: linie separată sau spălare cu SF între medicamente.</small></div>`;
       put('i-out', h);
     }
     const a = g('i-amt'), v2 = g('i-v2'), r2 = g('i-r2');
@@ -1328,6 +1431,7 @@ ${F('i-v2', 'Volum total în seringă', 'ml', 50)}${F('i-r2', 'Ritm actual', 'ml
         if (X.pre) h += `<p class="note">Diluția secției pentru bolus: ${X.pre}</p>`;
         if (X.ps) h += `<p class="note">Păstrare: ${X.ps}</p>`;
         if (X.note) h += `<p class="note">${X.note}</p>`;
+        if (X.inc) h += `<div class="inc"><b>Incompatibilități:</b> ${X.inc}<br><small class="note">Principalele, nu lista completă. În dubiu: linie separată sau spălare cu SF între medicamente.</small></div>`;
         put('i-out', h);
       }
       const a = g('i-amt'), v2 = g('i-v2'), r2 = g('i-r2');
