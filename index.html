@@ -1062,7 +1062,7 @@ ${rows.length > 1 ? `<table><thead><tr><th>Linie</th><th class="n">Glucoză</th>
   /* ---------- Nutriție parenterală ---------- */
   MODS.push({
     id: 'np', t: 'Nutriție parenterală',
-    html: () => `<div class="mh"><h2>Nutriție parenterală</h2><span class="sub">Prescripție pe 24 de ore, cu verificare față de ESPGHAN 2018</span></div>
+    html: () => `<div class="mh"><h2>Nutriție parenterală</h2><span class="sub">Prescripție pe 24 de ore, cu verificare față de ESPGHAN 2018 (parenteral) și ESPGHAN 2023 (enteral, prematur &lt;1800 g)</span></div>
 <div class="calc"><div class="in">
 <div class="prep" style="margin-bottom:12px"><span id="n-rec" class="note"></span><div class="row"><button type="button" class="ghost sm" id="n-apply">Aplică necesarul recomandat</button></div></div>
 <div class="grp" style="margin-top:0"><h4>Lichide</h4><div class="grid">${F('n-fl', 'Lichide totale', 'ml/kg/zi', 140)}${F('n-ent', 'Aport enteral', 'ml/kg/zi', 0)}${F('n-oth', 'Alte perfuzii', 'ml/kg/zi', 0, { hint: 'medicamente, spălări' })}</div></div>
@@ -1083,7 +1083,8 @@ ${F('n-gk', 'Energia glucozei', 'kcal/g', 4, { hint: 'glucoză anhidră (în SUA
 ${F('n-h', 'Durata pungii NP', 'ore', 24)}${F('n-lh', 'Durata lipidelor', 'ore', 24)}${F('n-of', 'Volum suplimentar de preparare', 'ml', 0, { hint: 'pentru amorsarea liniei' })}
 </div><div class="grp"><h4>Soluții de glucoză disponibile</h4><div class="chips">${STOCK_CHIPS('n', [10, 33])}</div></div></details>
 </div><div class="out" id="n-out"></div></div>
-<div class="calc"><div class="in"><h3>Verificare față de ESPGHAN 2018</h3><p class="note" id="n-grp"></p></div><div id="n-chk"></div></div>`,
+<div class="calc"><div class="in"><h3>Verificare față de ESPGHAN 2018</h3><p class="note" id="n-grp"></p></div><div id="n-chk"></div></div>
+<div class="calc" id="n-ent-box"><div class="in"><h3>Alimentație enterală: ESPGHAN 2023</h3><p class="note" id="n-ent-grp"></p></div><div id="n-ent-chk"></div></div>`,
     calc(t) {
       if (!P.valid) { put('n-out', needPt()); put('n-chk', ''); put('n-rec', ''); return; }
       const REC = NC.npRec(P.gaW, P.bw, P.pna), MAN = VALS['n-man'] || {};
@@ -1146,6 +1147,26 @@ ${F('n-h', 'Durata pungii NP', 'ore', 24)}${F('n-lh', 'Durata lipidelor', 'ore',
       if (P.preterm) rowsC.push(['Energie totală', `${fmtN(r.kTot, 0)} kcal/kg/zi`, P.pna < 1 ? 'ziua 1: min. 45–55' : 'faza de creștere: 90–120', P.pna < 1 ? (r.kTot >= 45 ? 'ok' : 'warn') : inR(r.kTot, 90, 120) ? 'ok' : 'info']);
       const L = { ok: 'în interval', warn: 'în afara intervalului', bad: 'peste limită', info: 'de verificat' };
       put('n-chk', `<table class="stack"><thead><tr><th>Parametru</th><th>Prescris</th><th>ESPGHAN 2018</th><th>Stare</th></tr></thead><tbody>${rowsC.map(([a, b, c, s]) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td><td>${chip(s, L[s])}</td></tr>`).join('')}</tbody></table><p class="note" style="margin-top:8px">Minerale: ${MR.txt}. Raport molar Ca:P recomandat la prematuri ≈ 0,8–1,0 în primele zile.</p>`);
+      // ESPGHAN 2023 (Embleton et al., JPGN 2023;76:248): ținte enterale la prematurul <1800 g
+      const entOn = P.preterm && P.bw < 1800;
+      $('#n-ent-box').style.display = entOn ? '' : 'none';
+      if (entOn) {
+        const share = i.fluids > 0 ? i.enteral / i.fluids : 0, full = share >= 0.75;
+        put('n-ent-grp', i.enteral > 0 ? `Aport enteral ${fmtN(i.enteral, 0)} ml/kg/zi (${fmtN(share * 100, 0)}% din lichide). ${full ? 'Alimentație enterală (aproape) completă: țintele se aplică aportului total.' : 'În tranziție: țintele sunt orientative până la alimentația enterală completă.'} Mineralele și electroliții din lapte nu sunt calculați.` : 'Țintele pentru alimentația enterală completă a prematurului cu greutatea la naștere sub 1800 g. Completați „Aport enteral” pentru verificare.');
+        const st = (x, lo, hi) => !(i.enteral > 0) || !full ? 'info' : x < lo ? 'warn' : x > hi ? 'bad' : 'ok';
+        const rowsE = [
+          ['Lichide enterale', `${fmtN(i.enteral, 0)} ml/kg/zi`, '150–180', st(i.enteral, 150, 180)],
+          ['Energie totală', `${fmtN(r.kTot, 0)} kcal/kg/zi`, '115–140 (până la 160)', st(r.kTot, 115, 160)],
+          ['Proteine totale', `${fmtN(r.prot, 2)} g/kg/zi`, '3,5–4,0 (până la 4,5)', st(r.prot, 3.5, 4.5)],
+          ['Na', '—', '3,0–5,0 (până la 8,0) mmol/kg/zi', 'info'],
+          ['K', '—', '2,3–4,6 mmol/kg/zi', 'info'],
+          ['Ca', '—', '3,0–5,0 mmol/kg/zi', 'info'],
+          ['P', '—', '2,2–3,7 mmol/kg/zi', 'info'],
+          ['Mg', '—', '0,4–0,5 mmol/kg/zi', 'info']
+        ];
+        const LE = { ok: 'în interval', warn: 'sub țintă', bad: 'peste țintă', info: 'orientativ' };
+        put('n-ent-chk', `<table class="stack"><thead><tr><th>Parametru</th><th>Prescris</th><th>ESPGHAN 2023</th><th>Stare</th></tr></thead><tbody>${rowsE.map(([a, b, c, s]) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td><td>${chip(s, LE[s])}</td></tr>`).join('')}</tbody></table><p class="note" style="margin-top:8px">Energia și proteinele din lapte se calculează din valorile setate la „Soluții, energie și setări” (lapte: kcal și proteine/100 ml). Fier 2–3 (până la 6) mg/kg/zi; vitamina D 400–700 UI/kg/zi. Sursa: Embleton et al., ESPGHAN 2023.</p>`);
+      }
     }
   });
 
@@ -1567,6 +1588,7 @@ ${SEL('s-bpd', 'Suport respirator la 36 de săptămâni PMA', [['0', 'Fără sup
 <p>Datele introduse (pacientul curent și valorile salvate ale secției) rămân numai în acest browser, pe acest dispozitiv. Nu introduceți nume sau date de identificare ale pacienților.</p>
 <h3>Surse principale</h3>
 <ul class="lst">
+<li>ESPGHAN 2023 (Embleton et al., J Pediatr Gastroenterol Nutr 2023;76:248–268): ținte pentru alimentația enterală a prematurului &lt;1800 g.</li>
 <li>ESPGHAN/ESPEN/ESPR/CSPEN 2018, ghidurile de nutriție parenterală pediatrică (Clin Nutr 2018;37): lichide și electroliți, carbohidrați, aminoacizi, lipide, Ca/P/Mg, energie.</li>
 <li>Neofax / Young și Mangum; AAP Red Book 2021 (ampicilină); RCP-urile produselor (surfactant, ibuprofen).</li>
 <li>European Resuscitation Council Guidelines 2025: Newborn resuscitation and support of transition of infants at birth. Resuscitation 2025;215 Suppl 1:110766.</li>
